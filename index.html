@@ -46,6 +46,9 @@
   .brand p { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; max-width: 30ch; }
 
   .hud { display: none; gap: 20px; text-align: right; }
+  .hud .coin-value { color: #ffd166; }
+  .hud .boost-value { color: #67e8f9; }
+  .notice { position: fixed; z-index: 3; left: 50%; top: 22%; transform: translateX(-50%); max-width: min(90vw, 440px); padding: 12px 18px; border: 1px solid rgba(255,255,255,.18); border-radius: 12px; background: rgba(12,15,20,.86); color: var(--ink); font-weight: 600; text-align: center; box-shadow: 0 10px 32px rgba(0,0,0,.28); }
   .hud .label { display: block; }
   .hud b { font-family: var(--display); font-weight: 400; font-size: clamp(1.6rem, 6vw, 2.4rem); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }
   .hud small { color: var(--muted); font-size: 0.8rem; }
@@ -118,16 +121,21 @@
       <p>Zgjedh veturën, pastaj vozit e mos i rrokë kerret tjera.</p>
     </div>
     <div class="hud">
+      <div><span class="label">Niveli</span><b id="level">1</b></div>
+      <div><span class="label">Monedhat</span><b class="coin-value" id="coins">0</b></div>
+      <div id="boostHud" hidden><span class="label">BOOST</span><b class="boost-value">1s</b></div>
       <div><span class="label">Rezultati</span><b id="score">0</b><small> m</small></div>
       <div><span class="label">Shpejtësia</span><b id="speed">0</b><small> km/h</small></div>
     </div>
   </header>
 
   <div class="mid">
+    <div class="notice" id="notice" hidden aria-live="polite"></div>
     <section class="card" id="over" hidden aria-live="polite">
       <h2>U përplase!</h2>
       <div class="big"><span id="finalScore">0</span> <small>m</small></div>
       <div class="best">Rekordi yt: <b id="bestScore">0</b> m</div>
+      <div class="best">Monedhat e tua: <b id="finalCoins">0</b></div>
       <div class="btns">
         <button class="btn" id="again" type="button">Luaj prap</button>
         <button class="btn ghost" id="toGarage" type="button">Garazhi</button>
@@ -140,6 +148,11 @@
       <div class="row">
         <span class="label">Vetura</span>
         <div class="chips" id="models" role="group" aria-label="Modeli"></div>
+      </div>
+      <div class="hint" id="carInfo">Hatchback · Falas · 1.00× shpejtësia</div>
+      <div class="row">
+        <span class="label">Fellnet</span>
+        <div class="chips" id="rims" role="group" aria-label="Fellnet"></div>
       </div>
       <div class="row">
         <span class="label">Ngjyra</span>
@@ -216,37 +229,37 @@
   // body: outline from rear-bottom, over the top, to front-bottom (wheel arches are added automatically)
   // cabin: roof section on top of the body; ws: windshield [x low, y low, x high, y high]
   var TYPES = [
-    { name: 'Hatchback', r: 0.45, yb: 0.35, wxF: 1.3, wxR: -1.25, w: 1.7, cw: 1.4,
+    { name: 'Hatchback', price: 0, speed: 1.00, r: 0.45, yb: 0.35, wxF: 1.3, wxR: -1.25, w: 1.7, cw: 1.4,
       body: [['M', -2.05, 0.35], ['L', -2.05, 0.95], ['Q', -2.05, 1.22, -1.8, 1.25], ['L', 0.7, 1.27],
              ['Q', 1.6, 1.23, 1.95, 1.03], ['Q', 2.1, 0.93, 2.08, 0.7], ['L', 2.08, 0.35]],
       cabin: [['M', -1.8, 1.2], ['L', -1.62, 1.92], ['Q', -1.58, 2.0, -1.3, 2.0], ['L', 0.45, 2.0],
               ['Q', 0.65, 2.0, 0.8, 1.88], ['L', 1.25, 1.2], ['L', -1.8, 1.2]],
       roofY: 2.0, ws: [1.25, 1.2, 0.8, 1.88], pillarX: -0.25, lightY: 0.93, mouthY: 0.86, nose: 2.08, tail: -2.05 },
-    { name: 'Sedan', r: 0.46, yb: 0.36, wxF: 1.5, wxR: -1.45, w: 1.75, cw: 1.45,
+    { name: 'Sedan', price: 1000, speed: 1.04, r: 0.46, yb: 0.36, wxF: 1.5, wxR: -1.45, w: 1.75, cw: 1.45,
       body: [['M', -2.4, 0.36], ['L', -2.4, 0.98], ['Q', -2.4, 1.24, -2.1, 1.26], ['L', 0.95, 1.3],
              ['Q', 1.95, 1.26, 2.3, 1.05], ['Q', 2.45, 0.95, 2.42, 0.7], ['L', 2.42, 0.36]],
       cabin: [['M', -1.55, 1.22], ['L', -0.95, 1.93], ['Q', -0.88, 1.98, -0.6, 1.98], ['L', 0.35, 1.98],
               ['Q', 0.6, 1.98, 0.78, 1.86], ['L', 1.35, 1.22], ['L', -1.55, 1.22]],
       roofY: 1.98, ws: [1.35, 1.22, 0.78, 1.86], pillarX: -0.15, lightY: 0.95, mouthY: 0.88, nose: 2.42, tail: -2.4 },
-    { name: 'SUV', r: 0.55, yb: 0.45, wxF: 1.45, wxR: -1.4, w: 1.85, cw: 1.55,
+    { name: 'SUV', price: 4000, speed: 1.09, r: 0.55, yb: 0.45, wxF: 1.45, wxR: -1.4, w: 1.85, cw: 1.55,
       body: [['M', -2.3, 0.45], ['L', -2.3, 1.2], ['Q', -2.3, 1.5, -2.05, 1.52], ['L', 0.95, 1.55],
              ['Q', 1.9, 1.5, 2.2, 1.3], ['Q', 2.38, 1.2, 2.36, 0.95], ['L', 2.36, 0.45]],
       cabin: [['M', -2.05, 1.48], ['L', -2.0, 2.35], ['Q', -1.98, 2.45, -1.7, 2.45], ['L', 0.5, 2.45],
               ['Q', 0.8, 2.45, 0.95, 2.3], ['L', 1.4, 1.5], ['L', -2.05, 1.48]],
       roofY: 2.45, ws: [1.4, 1.5, 0.95, 2.3], pillarX: -0.3, lightY: 1.2, mouthY: 1.08, nose: 2.36, tail: -2.3 },
-    { name: 'Kupe', r: 0.43, yb: 0.3, wxF: 1.4, wxR: -1.4, w: 1.85, cw: 1.45, spoiler: true,
+    { name: 'Kupe', price: 12000, speed: 1.15, r: 0.43, yb: 0.3, wxF: 1.4, wxR: -1.4, w: 1.85, cw: 1.45, spoiler: true,
       body: [['M', -2.3, 0.3], ['L', -2.3, 0.85], ['Q', -2.3, 1.08, -2.05, 1.1], ['L', 0.4, 1.12],
              ['Q', 1.7, 1.08, 2.1, 0.88], ['Q', 2.3, 0.78, 2.28, 0.58], ['L', 2.28, 0.3]],
       cabin: [['M', -1.45, 1.08], ['Q', -1.1, 1.62, -0.6, 1.64], ['L', 0.05, 1.65], ['Q', 0.35, 1.65, 0.55, 1.5],
               ['L', 1.25, 1.1], ['L', -1.45, 1.08]],
       roofY: 1.65, ws: [1.25, 1.1, 0.55, 1.5], pillarX: -0.3, lightY: 0.8, mouthY: 0.72, nose: 2.28, tail: -2.3 },
-    { name: 'Pickup', r: 0.55, yb: 0.45, wxF: 1.65, wxR: -1.55, w: 1.85, cw: 1.5, bed: true,
+    { name: 'Pickup', price: 30000, speed: 1.21, r: 0.55, yb: 0.45, wxF: 1.65, wxR: -1.55, w: 1.85, cw: 1.5, bed: true,
       body: [['M', -2.6, 0.45], ['L', -2.6, 1.3], ['L', 0.55, 1.32], ['Q', 1.8, 1.3, 2.3, 1.1],
              ['Q', 2.5, 1.0, 2.48, 0.8], ['L', 2.48, 0.45]],
       cabin: [['M', -0.45, 1.3], ['L', -0.4, 2.1], ['Q', -0.38, 2.18, -0.15, 2.18], ['L', 0.4, 2.18],
               ['Q', 0.6, 2.18, 0.75, 2.05], ['L', 1.2, 1.3], ['L', -0.45, 1.3]],
       roofY: 2.18, ws: [1.2, 1.3, 0.75, 2.05], pillarX: 0.05, lightY: 1.05, mouthY: 0.95, nose: 2.48, tail: -2.6 },
-    { name: 'Furgon', r: 0.46, yb: 0.36, wxF: 1.55, wxR: -1.5, w: 1.8, cw: 1.7,
+    { name: 'Furgon', price: 75000, speed: 1.28, r: 0.46, yb: 0.36, wxF: 1.55, wxR: -1.5, w: 1.8, cw: 1.7,
       body: [['M', -2.45, 0.36], ['L', -2.45, 1.3], ['L', 1.2, 1.32], ['Q', 2.0, 1.28, 2.25, 1.0],
              ['Q', 2.4, 0.9, 2.38, 0.65], ['L', 2.38, 0.36]],
       cabin: [['M', -2.4, 1.3], ['L', -2.4, 2.55], ['Q', -2.4, 2.62, -2.3, 2.62], ['L', 0.75, 2.62],
@@ -418,17 +431,22 @@
       var tire = new THREE.Mesh(new THREE.CylinderGeometry(sp.r, sp.r, 0.34, 40), tireMat);
       tire.rotation.x = Math.PI / 2;
       spin.add(tire);
-      var rimDisc = new THREE.Mesh(new THREE.CylinderGeometry(sp.r * 0.65, sp.r * 0.65, 0.36, 32), rimMat);
+      var rimStyle = rimMaterials[currentRim] || rimMaterials[0];
+      var rimDisc = new THREE.Mesh(new THREE.CylinderGeometry(sp.r * 0.65, sp.r * 0.65, 0.36, 32), rimStyle.disc);
       rimDisc.rotation.x = Math.PI / 2;
       spin.add(rimDisc);
       var face2 = z > 0 ? 1 : -1;
-      for (var i = 0; i < 5; i++) {
-        var sps = new THREE.Mesh(new THREE.BoxGeometry(sp.r * 1.26, 0.07, 0.04), darkMat);
-        sps.rotation.z = (i * Math.PI) / 5;
+      var spokeCount = RIM_OPTIONS[currentRim].count;
+      for (var i = 0; i < spokeCount; i++) {
+        var sps = new THREE.Mesh(new THREE.BoxGeometry(sp.r * 1.26, spokeCount > 7 ? 0.045 : 0.07, 0.04), rimStyle.spoke);
+        sps.rotation.z = (i * Math.PI) / spokeCount;
         sps.position.z = face2 * 0.19;
         spin.add(sps);
       }
-      var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 20), rimMat);
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(sp.r * 0.69, 0.035, 8, 28), rimStyle.ring);
+      ring.position.z = face2 * 0.205;
+      spin.add(ring);
+      var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 20), rimStyle.hub);
       hub.rotation.x = Math.PI / 2;
       spin.add(hub);
       car.add(holder);
@@ -437,6 +455,13 @@
     var tz = halfW - 0.05;
     makeWheel(sp.wxF, tz); makeWheel(sp.wxF, -tz);
     makeWheel(sp.wxR, tz); makeWheel(sp.wxR, -tz);
+
+    var doorLogo = brandPlate('TE REMI', 1.55, 0.36);
+    doorLogo.position.set(-0.1, 0.86, halfW + 0.035); car.add(doorLogo);
+    var otherDoorLogo = brandPlate('TE REMI', 1.55, 0.36);
+    otherDoorLogo.rotation.y = Math.PI; otherDoorLogo.position.set(-0.1, 0.86, -halfW - 0.035); car.add(otherDoorLogo);
+    var roofLogo = brandPlate('TE REMI', 1.55, 0.36);
+    roofLogo.rotation.x = -Math.PI / 2; roofLogo.position.set(-0.18, sp.roofY + 0.025, 0); car.add(roofLogo);
 
     car.traverse(function (o) { if (o.isMesh) { o.castShadow = true; } });
     return {
@@ -456,6 +481,39 @@
   player.add(headGlow);
 
   var typeIdx = 0;
+  var coins = 0, COIN_KEY = 'te-remi-drive-coins';
+  var ownedCars = [0], OWNED_KEY = 'te-remi-drive-owned-cars';
+  var RIM_OWNED_KEY = 'te-remi-drive-owned-rims';
+  var RIM_SELECTED_KEY = 'te-remi-drive-selected-rim';
+  var RIM_OPTIONS = [
+    { name: 'Origjinale', price: 0, color: 0xd5dae2, spoke: 0x30343a, glow: 0xbfc7d2, count: 5 },
+    { name: 'Sport', price: 2500, color: 0xf1f4f8, spoke: 0xcbd3dd, glow: 0xffffff, count: 8 },
+    { name: 'Black', price: 7500, color: 0x17191d, spoke: 0x454b54, glow: 0x777f89, count: 6 },
+    { name: 'Gold', price: 18000, color: 0xc99a32, spoke: 0xffd76a, glow: 0xffd76a, count: 7 },
+    { name: 'Neon', price: 40000, color: 0x1a2228, spoke: 0x28d7ff, glow: 0x28d7ff, count: 10 }
+  ];
+  var rimMaterials = RIM_OPTIONS.map(function (rim) {
+    return {
+      disc: new THREE.MeshStandardMaterial({ color: rim.color, roughness: 0.24, metalness: 0.82 }),
+      spoke: new THREE.MeshStandardMaterial({ color: rim.spoke, emissive: rim.glow, emissiveIntensity: rim.name === 'Neon' ? 0.8 : 0.16, roughness: 0.3, metalness: 0.7 }),
+      ring: new THREE.MeshStandardMaterial({ color: rim.glow, emissive: rim.glow, emissiveIntensity: rim.name === 'Neon' ? 1.1 : 0.2, roughness: 0.25, metalness: 0.6 }),
+      hub: new THREE.MeshStandardMaterial({ color: rim.spoke, roughness: 0.25, metalness: 0.8 })
+    };
+  });
+  var ownedRims = [0], currentRim = 0;
+  try { coins = parseInt(localStorage.getItem(COIN_KEY) || '0', 10) || 0; } catch (e) { coins = 0; }
+  try {
+    var savedCars = JSON.parse(localStorage.getItem(OWNED_KEY) || '[0]');
+    if (Array.isArray(savedCars)) ownedCars = savedCars.filter(function (i) { return Number.isInteger(i) && i >= 0 && i < TYPES.length; });
+  } catch (e) { ownedCars = [0]; }
+  if (ownedCars.indexOf(0) < 0) ownedCars.push(0);
+  try {
+    var savedRims = JSON.parse(localStorage.getItem(RIM_OWNED_KEY) || '[0]');
+    if (Array.isArray(savedRims)) ownedRims = savedRims.filter(function (i) { return Number.isInteger(i) && i >= 0 && i < RIM_OPTIONS.length; });
+  } catch (e) { ownedRims = [0]; }
+  if (ownedRims.indexOf(0) < 0) ownedRims.push(0);
+  try { currentRim = parseInt(localStorage.getItem(RIM_SELECTED_KEY) || '0', 10) || 0; } catch (e) { currentRim = 0; }
+  if (ownedRims.indexOf(currentRim) < 0) currentRim = 0;
   var eyesOn = true;
   var bodyMat = null, wheels = [], eyes = [], faceGroup = null;
   var pHL = 2.2, pHW = 1.0, wheelR = 0.45;
@@ -481,6 +539,64 @@
     bodyMat.color.copy(target);
   }
   buildPlayer();
+
+  /* ---------- Te Remi service van ---------- */
+  var serviceGroup = new THREE.Group();
+  serviceGroup.visible = false;
+  scene.add(serviceGroup);
+  var vanPaint = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.35, metalness: 0.18 });
+  var vanOrange = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.38, metalness: 0.15 });
+  var vanGlass = new THREE.MeshStandardMaterial({ color: 0x1b2a38, metalness: 0.45, roughness: 0.18 });
+  var vanWheel = new THREE.MeshStandardMaterial({ color: 0x101215, roughness: 0.85 });
+  var vanWhite = new THREE.MeshStandardMaterial({ color: 0xf7f7f2, emissive: 0xfff2bd, emissiveIntensity: 0.7 });
+  var vanRed = new THREE.MeshStandardMaterial({ color: 0xd92727, emissive: 0x8a1010, emissiveIntensity: 0.7 });
+  function vanBox(geo, mat, x, y, z) {
+    var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; serviceGroup.add(m); return m;
+  }
+  vanBox(new THREE.BoxGeometry(2.35, 0.95, 4.7), vanPaint, 0, 1.05, 0);
+  vanBox(new THREE.BoxGeometry(2.3, 0.58, 1.45), vanPaint, 0, 1.82, -1.23);
+  vanBox(new THREE.BoxGeometry(2.08, 0.46, 0.08), vanOrange, 0, 0.94, 2.37);
+  vanBox(new THREE.BoxGeometry(2.35, 0.13, 4.6), vanOrange, 0, 0.69, 0);
+  vanBox(new THREE.BoxGeometry(2.0, 0.48, 0.08), vanGlass, 0, 1.83, -1.99);
+  vanBox(new THREE.BoxGeometry(2.08, 0.5, 0.08), vanGlass, 0, 1.65, 2.37);
+  [-1, 1].forEach(function (side) {
+    [-1.55, 1.55].forEach(function (z) {
+      var wheel = vanBox(new THREE.CylinderGeometry(0.4, 0.4, 0.24, 20), vanWheel, side * 1.18, 0.42, z);
+      wheel.rotation.z = Math.PI / 2;
+    });
+  });
+  [-0.72, 0.72].forEach(function (x) {
+    vanBox(new THREE.BoxGeometry(0.42, 0.2, 0.06), vanWhite, x, 1.25, 2.4);
+    vanBox(new THREE.BoxGeometry(0.35, 0.2, 0.06), vanRed, x, 1.24, -2.4);
+  });
+  function brandPlate(text, w, h) {
+    var canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 160;
+    var ctx = canvas.getContext('2d'); ctx.fillStyle = '#ff5a1f'; ctx.fillRect(0, 0, 512, 160);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 72px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 256, 82);
+    var tex = new THREE.CanvasTexture(canvas);
+    if (tex.colorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  }
+  var sideLogo = brandPlate('TE REMI', 1.75, 0.55);
+  sideLogo.rotation.y = Math.PI / 2; sideLogo.position.set(1.19, 1.27, 0.05); serviceGroup.add(sideLogo);
+  var rearLogo = brandPlate('TE REMI', 1.65, 0.5);
+  rearLogo.position.set(0, 1.6, 2.43); serviceGroup.add(rearLogo);
+  var crew = [];
+  function addWorker(x) {
+    var g = new THREE.Group(); g.position.set(x, 0, 0);
+    var jacket = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.75 });
+    var pants = new THREE.MeshStandardMaterial({ color: 0x20242b, roughness: 0.8 });
+    var skin = new THREE.MeshStandardMaterial({ color: 0xe0b08a, roughness: 0.8 });
+    var body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.78, 0.3), jacket); body.position.y = 1.12; g.add(body);
+    var uniformMark = brandPlate('TE REMI', 0.42, 0.12); uniformMark.position.set(0, 1.2, 0.16); g.add(uniformMark);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), skin); head.position.y = 1.68; g.add(head);
+    [-0.12, 0.12].forEach(function (dx) {
+      var leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.48, 0.17), pants); leg.position.set(dx, 0.48, 0); g.add(leg);
+    });
+    var stripe = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.09, 0.31), vanWhite); stripe.position.y = 1.18; g.add(stripe);
+    serviceGroup.add(g); crew.push(g);
+  }
+  addWorker(-1.75); addWorker(1.75); crew.forEach(function (g) { g.visible = false; });
 
   /* ---------- garage set ---------- */
   var garageGroup = new THREE.Group();
@@ -702,19 +818,87 @@
     swBox.appendChild(b);
   });
   var modelBox = document.getElementById('models');
+  var modelButtons = [];
+  var carInfo = document.getElementById('carInfo');
+  function formatCoins(value) { return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function updateModelButtons() {
+    TYPES.forEach(function (t, i) {
+      var owned = ownedCars.indexOf(i) >= 0;
+      var b = modelButtons[i];
+      b.textContent = i === 0 ? t.name + ' · FALAS' : owned ? t.name + ' · E BLERË' : t.name + (coins >= t.price ? ' · BLEJE · ' : ' · ') + formatCoins(t.price) + ' 🪙';
+      b.setAttribute('aria-pressed', i === typeIdx ? 'true' : 'false');
+      b.title = t.name + ' · ' + (owned ? 'E blerë' : (t.price ? formatCoins(t.price) + ' monedha' : 'Falas')) + ' · ' + t.speed.toFixed(2) + '× shpejtësia';
+    });
+    var selected = TYPES[typeIdx];
+    var priceLabel = selected.price === 0 ? 'Falas' : (ownedCars.indexOf(typeIdx) >= 0 ? 'E blerë' : 'Çmimi ' + formatCoins(selected.price) + ' monedha');
+    carInfo.textContent = selected.name + ' · ' + priceLabel + ' · ' + selected.speed.toFixed(2) + '× shpejtësia';
+    updateRimButtons();
+  }
+  var rimBox = document.getElementById('rims');
+  var rimButtons = [];
+  function updateRimButtons() {
+    if (!rimBox) return;
+    RIM_OPTIONS.forEach(function (rim, i) {
+      var owned = ownedRims.indexOf(i) >= 0;
+      var b = rimButtons[i];
+      if (!b) return;
+      b.textContent = i === 0 ? rim.name + ' · FALAS' : owned ? rim.name + ' · E BLERË' : rim.name + (coins >= rim.price ? ' · BLEJE · ' : ' · ') + formatCoins(rim.price) + ' 🪙';
+      b.setAttribute('aria-pressed', i === currentRim ? 'true' : 'false');
+      b.title = rim.name + ' · ' + (owned ? 'E blerë' : formatCoins(rim.price) + ' monedha');
+    });
+  }
+  RIM_OPTIONS.forEach(function (rim, i) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip';
+    rimButtons.push(b);
+    b.addEventListener('click', function () {
+      if (ownedRims.indexOf(i) < 0) {
+        if (coins < rim.price) {
+          elNotice.textContent = 'Të duhen edhe ' + formatCoins(rim.price - coins) + ' monedha për fellnet ' + rim.name + '!';
+          elNotice.hidden = false; noticeT = 2.8;
+          return;
+        }
+        coins -= rim.price; ownedRims.push(i);
+        try { localStorage.setItem(COIN_KEY, String(coins)); localStorage.setItem(RIM_OWNED_KEY, JSON.stringify(ownedRims)); } catch (e) {}
+        elCoins.textContent = String(coins);
+        elNotice.textContent = 'Fellnet ' + rim.name + ' u blenë!';
+        elNotice.hidden = false; noticeT = 2.8;
+      }
+      currentRim = i;
+      try { localStorage.setItem(RIM_SELECTED_KEY, String(currentRim)); } catch (e) {}
+      buildPlayer(); updateModelButtons();
+    });
+    rimBox.appendChild(b);
+  });
+  updateRimButtons();
+  function selectCar(i) {
+    var car = TYPES[i];
+    if (ownedCars.indexOf(i) < 0) {
+      if (coins < car.price) {
+        elNotice.textContent = 'Të duhen edhe ' + formatCoins(car.price - coins) + ' monedha për ' + car.name + '!';
+        elNotice.hidden = false; noticeT = 2.8;
+        return;
+      }
+      coins -= car.price; ownedCars.push(i);
+      try { localStorage.setItem(COIN_KEY, String(coins)); localStorage.setItem(OWNED_KEY, JSON.stringify(ownedCars)); } catch (e) {}
+      elCoins.textContent = String(coins);
+      elNotice.textContent = car.name + ' u ble! Tash është e jotja.';
+      elNotice.hidden = false; noticeT = 2.8;
+    }
+    typeIdx = i;
+    buildPlayer();
+    updateModelButtons();
+  }
   TYPES.forEach(function (t, i) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'chip';
-    b.textContent = t.name;
-    b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+    modelButtons.push(b);
     b.addEventListener('click', function () {
-      modelBox.querySelectorAll('.chip').forEach(function (o) { o.setAttribute('aria-pressed', 'false'); });
-      b.setAttribute('aria-pressed', 'true');
-      typeIdx = i;
-      buildPlayer();
+      selectCar(i);
     });
     modelBox.appendChild(b);
   });
+  updateModelButtons();
   var eyesBtn = document.getElementById('eyesToggle');
   eyesBtn.addEventListener('click', function () {
     eyesOn = !eyesOn;
@@ -726,6 +910,8 @@
   /* ---------- game state ---------- */
   var STATE = 'garage';
   var S = 0, dist = 0, tPlay = 0, px = 0, vx = 0, spawnT = 0, crashT = 0, shake = 0, spin = 0;
+  var repairUsed = false, repairPending = false;
+  var boostT = 0, noticeT = 0;
   var inL = false, inR = false;
   var enemies = [];
   var best = 0, BEST_KEY = 'te-remi-drive-best';
@@ -734,7 +920,12 @@
   var elScore = document.getElementById('score');
   var elSpeed = document.getElementById('speed');
   var elOver = document.getElementById('over');
-  var shownScore = -1, shownSpeed = -1;
+  var shownScore = -1, shownSpeed = -1, shownLevel = -1;
+  var elLevel = document.getElementById('level');
+  var elCoins = document.getElementById('coins');
+  var elBoost = document.getElementById('boostHud');
+  var elNotice = document.getElementById('notice');
+  elCoins.textContent = String(coins);
 
   function clearEnemies() {
     enemies.forEach(function (e) { scene.remove(e.g); });
@@ -751,11 +942,20 @@
     camera.fov = inGarage ? 38 : 58;
     camera.updateProjectionMatrix();
     elOver.hidden = s !== 'over';
+    serviceGroup.visible = s === 'crash' && repairPending;
+    if (s !== 'crash' && s !== 'play') { elNotice.hidden = true; elBoost.hidden = true; }
+    if (s === 'crash') {
+      elNotice.textContent = repairPending ? 'Ekipi Te Remi po vjen me furgon me ta ndreq kerrin!' : 'U përplase për herë të dytë — loja mbaroi!';
+      elNotice.hidden = false;
+    }
   }
   function startGame() {
     clearEnemies();
     S = 26; dist = 0; tPlay = 0; px = 0; vx = 0; spawnT = 0.6; crashT = 0; shake = 0; spin = 0;
-    shownScore = -1; shownSpeed = -1;
+    repairUsed = false; repairPending = false;
+    boostT = 0; noticeT = 0; serviceGroup.visible = false; crew.forEach(function (g) { g.visible = false; });
+    elNotice.hidden = true; elBoost.hidden = true;
+    shownScore = -1; shownSpeed = -1; shownLevel = -1;
     player.position.set(0, 0, 0);
     player.rotation.set(0, 0, 0);
     setState('play');
@@ -771,7 +971,28 @@
     shake = 1;
     spin = (px >= e.x ? 1 : -1) * (3 + Math.random() * 2);
     crashT = 0;
+    repairPending = !repairUsed;
+    if (repairPending) {
+      repairUsed = true;
+      serviceGroup.position.set(clamp(px - 2.8, -4.5, 2.5), 0, -36);
+      serviceGroup.rotation.y = -0.12;
+    }
+    crew.forEach(function (g) { g.visible = false; });
     setState('crash');
+  }
+  function repairAndResume() {
+    clearEnemies();
+    serviceGroup.visible = false;
+    crew.forEach(function (g) { g.visible = false; });
+    player.position.set(px, 0, 0);
+    player.rotation.set(0, 0, 0);
+    vx = 0; spin = 0; shake = 0; boostT = 0;
+    var level = Math.min(10, Math.floor(dist / 200) + 1);
+    S = Math.min(26 + tPlay * 0.65 + (level - 1) * 2.2, 78) * TYPES[typeIdx].speed;
+    spawnT = 0.8; repairPending = false;
+    setState('play');
+    elNotice.textContent = 'Kerri u ndreq — loja vazhdon nga këtu!';
+    elNotice.hidden = false; noticeT = 2.2;
   }
   function finish() {
     var score = Math.floor(dist);
@@ -781,6 +1002,7 @@
     }
     document.getElementById('finalScore').textContent = String(score);
     document.getElementById('bestScore').textContent = String(best);
+    document.getElementById('finalCoins').textContent = String(coins);
     setState('over');
   }
 
@@ -880,18 +1102,25 @@
     var taken = (occ[0] ? 1 : 0) + (occ[1] ? 1 : 0) + (occ[2] ? 1 : 0);
     var lane = Math.floor(Math.random() * 3);
     if (occ[lane] || taken >= 2) { spawnT = 0.08; return; }
-    var info = buildEnemy(Math.random() < 0.22);
+    var level = Math.min(10, Math.floor(dist / 200) + 1);
+    var truckChance = Math.min(0.58, 0.22 + (level - 1) * 0.04);
+    var info = buildEnemy(Math.random() < truckChance);
     var x = (lane - 1) * LANE;
     info.g.position.set(x, 0, -175);
     scene.add(info.g);
     enemies.push({ g: info.g, lane: lane, x: x, z: -175, hl: info.hl, hw: info.hw });
-    spawnT = rand(0.5, 1.0) * (30 / S);
+    var level = Math.min(10, Math.floor(dist / 200) + 1);
+    var tighterTraffic = Math.max(0.52, 1 - (level - 1) * 0.075);
+    spawnT = rand(0.5, 1.0) * (30 / S) * tighterTraffic;
   }
   function updateHud() {
     var sc = Math.floor(dist);
     if (sc !== shownScore) { shownScore = sc; elScore.textContent = String(sc); }
     var sp = Math.round(S * 3.2);
     if (sp !== shownSpeed) { shownSpeed = sp; elSpeed.textContent = String(sp); }
+    var lv = Math.min(10, Math.floor(dist / 200) + 1);
+    if (lv !== shownLevel) { shownLevel = lv; elLevel.textContent = String(lv); }
+    elBoost.hidden = boostT <= 0;
   }
 
   /* ---------- main loop ---------- */
@@ -916,7 +1145,11 @@
     } else {
       if (STATE === 'play') {
         tPlay += dt;
-        S = Math.min(26 + tPlay * 0.9, 60);
+        var level = Math.min(10, Math.floor(dist / 200) + 1);
+        var baseSpeed = Math.min(26 + tPlay * 0.65 + (level - 1) * 2.2, 78);
+        boostT = Math.max(0, boostT - dt);
+        S = baseSpeed * TYPES[typeIdx].speed * (boostT > 0 ? 1.55 : 1);
+        if (noticeT > 0) { noticeT -= dt; if (noticeT <= 0) elNotice.hidden = true; }
         var inp = (inR ? 1 : 0) - (inL ? 1 : 0);
         vx += (inp * 14 - vx) * Math.min(1, dt * 9);
         px = clamp(px + vx * dt, -5.0, 5.0);
@@ -930,7 +1163,11 @@
         crashT += dt;
         S *= Math.exp(-dt * 2.6);
         player.rotation.y += spin * dt * Math.min(1, S / 8 + 0.4);
-        if (crashT > 1.3) finish();
+        if (repairPending) {
+          serviceGroup.position.z = Math.min(-9, -36 + crashT * 9);
+          if (crashT > 3.2) crew.forEach(function (g) { g.visible = true; });
+          if (crashT > 4.7) repairAndResume();
+        } else if (crashT > 1.3) finish();
       }
       var dz = S * dt;
       scrollWorld(dz);
@@ -939,6 +1176,16 @@
         e = enemies[i];
         e.z += (S - ENEMY_V) * dt;
         e.g.position.z = e.z;
+        if (STATE === 'play' && !e.rewarded && Math.abs(e.z) < (pHL + e.hl) * 0.9) {
+          var xGap = Math.abs(e.x - px);
+          var hitGap = (pHW + e.hw) * 0.88;
+          if (xGap > hitGap && xGap < hitGap + 1.15) {
+            e.rewarded = true; coins += 10;
+            try { localStorage.setItem(COIN_KEY, String(coins)); } catch (err) {}
+            elCoins.textContent = String(coins); updateModelButtons(); boostT = 1.0; noticeT = 1.5;
+            elNotice.textContent = '+10 monedha — BOOST 1 sekondë!'; elNotice.hidden = false; elBoost.hidden = false;
+          }
+        }
         if (e.z > 18) { scene.remove(e.g); enemies.splice(i, 1); continue; }
         if (STATE === 'play' &&
             Math.abs(e.z) < (pHL + e.hl) * 0.9 &&
@@ -969,3 +1216,5 @@
 </script>
 
 </body></html>
+
+
