@@ -1316,7 +1316,7 @@
   var garageEnterT = 0, garageWorkT = 0;
   var S = 0, dist = 0, tPlay = 0, px = 0, vx = 0, spawnT = 0, crashT = 0, shake = 0, spin = 0;
   var repairUsed = false, repairPending = false;
-  var repairChoicePending = false;
+  var repairChoicePending = false, repairAccepted = false;
   var towCarAttached = false, towCarUnloading = false, towLoadStartPos = null, towLoadStartRot = null, towUnloadStartPos = null, towUnloadStartRot = null;
   var towSmokeTimer = 0, towPuffs = [];
   var boostT = 0, noticeT = 0;
@@ -1429,7 +1429,7 @@
     player.visible = true; carHolder.position.set(0, 0, 0); carHolder.rotation.set(0, Math.PI / 2, 0);
     clearTowSmoke(); towCarAttached = false; towCarUnloading = false; towSmokeTimer = 0;
     S = 0; dist = 0; tPlay = 0; px = 0; vx = 0; spawnT = 0.6; crashT = 0; shake = 0; spin = 0;
-    repairUsed = false; repairPending = false; repairChoicePending = false; elRepairChoice.hidden = true;
+    repairUsed = false; repairPending = false; repairChoicePending = false; repairAccepted = false; elRepairChoice.hidden = true;
     boostT = 0; noticeT = 0; serviceGroup.visible = false; crew.forEach(function (g) { g.visible = false; });
     garageEnterT = 0; garageWorkT = 0; garageCrew.forEach(function (worker) { worker.group.visible = false; });
     elNotice.hidden = true; elBoost.hidden = true;
@@ -1443,7 +1443,7 @@
     if (carHolder.parent !== player) player.add(carHolder);
     player.visible = true; carHolder.position.set(0, 0, 0); carHolder.rotation.set(0, Math.PI / 2, 0);
     clearTowSmoke(); towCarAttached = false; towCarUnloading = false; towSmokeTimer = 0;
-    repairPending = false; repairChoicePending = false; elRepairChoice.hidden = true;
+    repairPending = false; repairChoicePending = false; repairAccepted = false; elRepairChoice.hidden = true;
     player.position.set(0, 0, 0);
     player.rotation.set(0, Math.PI - 0.6, 0);
     garageEnterT = 0; garageWorkT = 0; garageCrew.forEach(function (worker) { worker.group.visible = false; });
@@ -1469,6 +1469,7 @@
     spin = (px >= e.x ? 1 : -1) * (3 + Math.random() * 2);
     crashT = 0;
     repairChoicePending = false;
+    repairAccepted = false;
     elRepairChoice.hidden = true;
     repairPending = !repairUsed;
     if (repairPending) {
@@ -1495,13 +1496,13 @@
     vx = 0; spin = 0; shake = 0; boostT = 0;
     var tune = getTuning(typeIdx);
     S = Math.min(26 + tPlay * 0.65, 78) * TYPES[typeIdx].speed * (1 + tune.engine * ENGINE_SPEED_PER_LEVEL);
-    spawnT = 0.8; repairPending = false; repairChoicePending = false; elRepairChoice.hidden = true;
+    spawnT = 0.8; repairPending = false; repairChoicePending = false; repairAccepted = false; elRepairChoice.hidden = true;
     setState('play');
     elNotice.textContent = 'Kerri u ndreq — loja vazhdon nga këtu!';
     elNotice.hidden = false; noticeT = 2.2;
   }
   function finish() {
-    repairPending = false; repairChoicePending = false; elRepairChoice.hidden = true;
+    repairPending = false; repairChoicePending = false; repairAccepted = false; elRepairChoice.hidden = true;
     var score = Math.floor(dist);
     if (score > best) {
       best = score;
@@ -1523,6 +1524,9 @@
   document.getElementById('repairContinue').addEventListener('click', function () {
     if (!repairChoicePending || !repairPending) return;
     repairChoicePending = false;
+    repairAccepted = true;
+    crashT = 2.8;
+    serviceGroup.position.z = -3.3;
     elRepairChoice.hidden = true;
     elNotice.textContent = 'Ekipi Te Remi po e ngarkon kerrin në kamion...';
     elNotice.hidden = false;
@@ -1700,7 +1704,7 @@
         S *= Math.exp(-dt * 2.6);
         player.rotation.y += spin * dt * Math.min(1, S / 8 + 0.4);
         if (repairPending) {
-          if (!repairChoicePending && crashT >= 2.45) {
+          if (!repairChoicePending && !repairAccepted && crashT >= 2.45) {
             serviceGroup.position.z = -3.3;
             crew.forEach(function (g) { g.visible = true; });
             repairChoicePending = true;
