@@ -150,7 +150,6 @@
       <p>Zgjedh veturën, pastaj vozit e mos i rrokë kerret tjera.</p>
     </div>
     <div class="hud">
-      <div><span class="label">Niveli</span><b id="level">1</b></div>
       <div><span class="label">Monedhat</span><b class="coin-value" id="coins">0</b></div>
       <div id="boostHud" hidden><span class="label">BOOST</span><b class="boost-value">1s</b></div>
       <div><span class="label">Rezultati</span><b id="score">0</b><small> m</small></div>
@@ -1161,6 +1160,7 @@
   }
   var ENGINE_COSTS = [7000, 14000, 25000, 40000, 60000];
   var TRANS_COSTS = [5000, 10000, 18000, 30000, 45000];
+  var ENGINE_SPEED_PER_LEVEL = 0.08;
   var TINTS = [
     { name: 'Origjinale', color: '#1b2a38' }, { name: 'Smoke', color: '#111820' },
     { name: 'Blu', color: '#14283f' }, { name: 'Bronz', color: '#383027' }
@@ -1178,7 +1178,7 @@
     spoilerButton.setAttribute('aria-pressed', tune.spoiler ? 'true' : 'false');
     engineButton.textContent = tune.engine >= 5 ? 'Motori · MAX' : 'Motori ' + tune.engine + '/5 · Upgrade · ' + formatCoins(ENGINE_COSTS[tune.engine]) + ' 🪙';
     transButton.textContent = tune.trans >= 5 ? 'Transmisioni · MAX' : 'Transmisioni ' + tune.trans + '/5 · Upgrade · ' + formatCoins(TRANS_COSTS[tune.trans]) + ' 🪙';
-    var maxSpeed = Math.round(78 * TYPES[typeIdx].speed * (1 + tune.engine * 0.05) * 3.2);
+    var maxSpeed = Math.round(78 * TYPES[typeIdx].speed * (1 + tune.engine * ENGINE_SPEED_PER_LEVEL) * 3.2);
     var response = Math.round((1.3 + tune.trans * 0.45) / 1.3 * 100);
     tuningInfo.textContent = 'Top speed: ' + maxSpeed + ' km/h · Përshpejtimi: ' + response + '% e nivelit bazë';
   }
@@ -1215,7 +1215,7 @@
     try { localStorage.setItem(COIN_KEY, String(coins)); } catch (e) {}
     elCoins.textContent = String(coins); updateModelButtons(); updateTuningButtons();
     if (isEngine) {
-      var topGain = Math.round(78 * TYPES[typeIdx].speed * 0.05 * 3.2);
+      var topGain = Math.round(78 * TYPES[typeIdx].speed * ENGINE_SPEED_PER_LEVEL * 3.2);
       showGarageWork('Motori u përmirësua! Top speed u rrit rreth +' + topGain + ' km/h.');
     } else {
       var accelGain = Math.round(((1.3 + tune.trans * 0.45) / (1.3 + (tune.trans - 1) * 0.45) - 1) * 100);
@@ -1305,8 +1305,7 @@
   var elScore = document.getElementById('score');
   var elSpeed = document.getElementById('speed');
   var elOver = document.getElementById('over');
-  var shownScore = -1, shownSpeed = -1, shownLevel = -1;
-  var elLevel = document.getElementById('level');
+  var shownScore = -1, shownSpeed = -1;
   var elCoins = document.getElementById('coins');
   var elBoost = document.getElementById('boostHud');
   var elNotice = document.getElementById('notice');
@@ -1393,7 +1392,7 @@
     boostT = 0; noticeT = 0; serviceGroup.visible = false; crew.forEach(function (g) { g.visible = false; });
     garageEnterT = 0; garageWorkT = 0; garageCrew.forEach(function (worker) { worker.group.visible = false; });
     elNotice.hidden = true; elBoost.hidden = true;
-    shownScore = -1; shownSpeed = -1; shownLevel = -1;
+    shownScore = -1; shownSpeed = -1;
     player.position.set(0, 0, 0);
     player.rotation.set(0, 0, 0);
     setState('play');
@@ -1450,9 +1449,8 @@
     player.position.set(px, 0, 0);
     player.rotation.set(0, 0, 0);
     vx = 0; spin = 0; shake = 0; boostT = 0;
-    var level = Math.min(10, Math.floor(dist / 200) + 1);
     var tune = getTuning(typeIdx);
-    S = Math.min(26 + tPlay * 0.65 + (level - 1) * 2.2, 78) * TYPES[typeIdx].speed * (1 + tune.engine * 0.05);
+    S = Math.min(26 + tPlay * 0.65, 78) * TYPES[typeIdx].speed * (1 + tune.engine * ENGINE_SPEED_PER_LEVEL);
     spawnT = 0.8; repairPending = false;
     setState('play');
     elNotice.textContent = 'Kerri u ndreq — loja vazhdon nga këtu!';
@@ -1569,24 +1567,19 @@
     var taken = (occ[0] ? 1 : 0) + (occ[1] ? 1 : 0) + (occ[2] ? 1 : 0);
     var lane = Math.floor(Math.random() * 3);
     if (occ[lane] || taken >= 2) { spawnT = 0.08; return; }
-    var level = Math.min(10, Math.floor(dist / 200) + 1);
-    var truckChance = Math.min(0.58, 0.22 + (level - 1) * 0.04);
+    var truckChance = 0.32;
     var info = buildEnemy(Math.random() < truckChance);
     var x = (lane - 1) * LANE;
     info.g.position.set(x, 0, -175);
     scene.add(info.g);
     enemies.push({ g: info.g, lane: lane, x: x, z: -175, hl: info.hl, hw: info.hw });
-    var level = Math.min(10, Math.floor(dist / 200) + 1);
-    var tighterTraffic = Math.max(0.52, 1 - (level - 1) * 0.075);
-    spawnT = rand(0.5, 1.0) * (30 / S) * tighterTraffic;
+    spawnT = rand(0.65, 1.15) * (30 / S);
   }
   function updateHud() {
     var sc = Math.floor(dist);
     if (sc !== shownScore) { shownScore = sc; elScore.textContent = String(sc); }
     var sp = Math.round(S * 3.2);
     if (sp !== shownSpeed) { shownSpeed = sp; elSpeed.textContent = String(sp); }
-    var lv = Math.min(10, Math.floor(dist / 200) + 1);
-    if (lv !== shownLevel) { shownLevel = lv; elLevel.textContent = String(lv); }
     elBoost.hidden = boostT <= 0;
   }
 
@@ -1630,11 +1623,10 @@
     } else {
       if (STATE === 'play') {
         tPlay += dt;
-        var level = Math.min(10, Math.floor(dist / 200) + 1);
-        var baseSpeed = Math.min(26 + tPlay * 0.65 + (level - 1) * 2.2, 78);
+        var baseSpeed = Math.min(26 + tPlay * 0.65, 78);
         boostT = Math.max(0, boostT - dt);
         var tune = getTuning(typeIdx);
-        var targetSpeed = baseSpeed * TYPES[typeIdx].speed * (1 + tune.engine * 0.05) * (boostT > 0 ? 1.55 : 1);
+        var targetSpeed = baseSpeed * TYPES[typeIdx].speed * (1 + tune.engine * ENGINE_SPEED_PER_LEVEL) * (boostT > 0 ? 1.55 : 1);
         S += (targetSpeed - S) * Math.min(1, dt * (1.3 + tune.trans * 0.45));
         if (noticeT > 0) { noticeT -= dt; if (noticeT <= 0) elNotice.hidden = true; }
         var inp = (inR ? 1 : 0) - (inL ? 1 : 0);
