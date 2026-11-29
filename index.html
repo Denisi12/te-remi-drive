@@ -683,6 +683,9 @@
       localStorage.setItem('te-remi-drive-device-migrated-v1', '1');
     }
   } catch (e) {}
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  } catch (e) {}
   var tuningByCar = {};
   try { tuningByCar = JSON.parse(localStorage.getItem(TUNING_KEY) || '{}') || {}; } catch (e) { tuningByCar = {}; }
   function getTuning(i) {
@@ -1312,6 +1315,23 @@
   var enemies = [];
   var best = 0, BEST_KEY = 'te-remi-drive-best';
   try { best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) { best = 0; }
+  function saveLocalProgress() {
+    try {
+      localStorage.setItem(COIN_KEY, String(coins));
+      localStorage.setItem(OWNED_KEY, JSON.stringify(ownedCars));
+      localStorage.setItem(RIM_OWNED_KEY, JSON.stringify(ownedRims));
+      localStorage.setItem(RIM_SELECTED_KEY, String(currentRim));
+      localStorage.setItem(TUNING_KEY, JSON.stringify(tuningByCar));
+      localStorage.setItem(SELECTED_CAR_KEY, String(typeIdx));
+      localStorage.setItem(BODY_COLOR_KEY, '#' + target.getHexString());
+      localStorage.setItem(EYES_KEY, String(eyesOn));
+      localStorage.setItem(BEST_KEY, String(best));
+    } catch (e) {}
+  }
+  window.addEventListener('pagehide', saveLocalProgress);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') saveLocalProgress();
+  });
 
   var elScore = document.getElementById('score');
   var elSpeed = document.getElementById('speed');
