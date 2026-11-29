@@ -44,6 +44,11 @@
     text-transform: uppercase; line-height: 1.05; text-wrap: balance;
   }
   .brand p { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; max-width: 30ch; }
+  body[data-state="garage"][data-garage-view="home"] .brand {
+    position: absolute; top: clamp(88px, 18vh, 148px); left: 50%; transform: translateX(-50%);
+    width: max-content; max-width: calc(100vw - 28px); text-align: center;
+  }
+  body[data-state="garage"][data-garage-view="home"] .brand p { display: none; }
 
   .hud { display: none; gap: 20px; text-align: right; }
   .hud .coin-value { color: #ffd166; }
