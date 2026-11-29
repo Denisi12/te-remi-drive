@@ -71,10 +71,15 @@
 
   .bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .panel { max-width: 560px; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+  #garage { max-height: min(62vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
+  #garage, #homePanel { display: none; }
+  .home-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .home-actions .btn { flex: 1 1 180px; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .label { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   #cname { font-size: 0.95rem; font-weight: 600; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  #models { max-height: 136px; overflow-y: auto; padding: 2px; }
   .chip {
     font: inherit; font-size: 0.82rem; font-weight: 500; color: var(--ink);
     background: transparent; border: 1px solid var(--line); border-radius: 999px;
@@ -103,7 +108,10 @@
   .keys { display: none; }
   body[data-state="play"] .pad { display: flex; }
   body[data-state="play"] .keys { display: block; }
-  body[data-state="play"] #garage, body[data-state="crash"] #garage, body[data-state="over"] #garage { display: none; }
+  body[data-state="garage"][data-garage-view="home"] #homePanel { display: flex; }
+  body[data-state="garage"][data-garage-view="customize"] #garage { display: flex; }
+  body[data-state="play"] #garage, body[data-state="crash"] #garage, body[data-state="over"] #garage,
+  body[data-state="play"] #homePanel, body[data-state="crash"] #homePanel, body[data-state="over"] #homePanel { display: none; }
   body[data-state="garage"] .keys { display: none; }
   @media (pointer: fine) { .pad { display: none !important; } }
   @media (pointer: coarse) { .keys { display: none !important; } }
@@ -144,12 +152,21 @@
   </div>
 
   <footer class="bottom">
+    <section class="panel" id="homePanel" aria-label="Nis lojën ose hap garazhin">
+      <div class="row"><span class="label">Vetura jote</span><b id="homeCarInfo">Volkswagen Golf GTI</b></div>
+      <div class="row"><span class="label">Monedhat</span><b class="coin-value" id="homeCoins">0 🪙</b></div>
+      <div class="home-actions">
+        <button class="btn" id="start" type="button">Fillo lojën</button>
+        <button class="btn ghost" id="openGarage" type="button">Hap garazhin · Vetura &amp; fellne</button>
+      </div>
+    </section>
     <section class="panel" id="garage" aria-label="Zgjedh veturën">
+      <div class="row"><span class="label">Personalizo veturën dhe fellnet</span><button class="chip" id="backToHome" type="button">Kthehu</button></div>
       <div class="row">
         <span class="label">Vetura</span>
         <div class="chips" id="models" role="group" aria-label="Modeli"></div>
       </div>
-      <div class="hint" id="carInfo">Hatchback · Falas · 1.00× shpejtësia</div>
+      <div class="hint" id="carInfo">Volkswagen Golf GTI · Falas · 1.00× shpejtësia</div>
       <div class="row">
         <span class="label">Fellnet</span>
         <div class="chips" id="rims" role="group" aria-label="Fellnet"></div>
@@ -159,13 +176,18 @@
         <output id="cname" for="swatches">Portokalli</output>
       </div>
       <div class="swatches" id="swatches" role="group" aria-label="Ngjyrat"></div>
+      <div class="row"><span class="label">Ngjyra e xhamave</span><div class="chips" id="glassTints" role="group" aria-label="Ngjyra e xhamave"></div></div>
+      <div class="row"><span class="label">Spoiler sportiv</span><button class="chip" id="spoilerUpgrade" type="button">Bleje · 15,000 🪙</button></div>
+      <div class="row"><span class="label">Motori · top speed</span><button class="chip" id="engineUpgrade" type="button">Upgrade motorin</button></div>
+      <div class="row"><span class="label">Transmisioni · acceleration</span><button class="chip" id="transUpgrade" type="button">Upgrade transmisionin</button></div>
+      <div class="hint" id="tuningInfo" aria-live="polite"></div>
       <div class="row">
         <span class="label">Sytë dhe buzëqeshja</span>
-        <button class="chip" id="eyesToggle" type="button" aria-pressed="true">Po</button>
+        <button class="chip" id="eyesToggle" type="button" aria-pressed="false">Jo</button>
       </div>
       <div class="row">
         <span class="hint">Tërhiq për me e rrotullu veturën.</span>
-        <button class="btn" id="start" type="button">Fillo lojën</button>
+        <button class="btn" id="backToHomeBottom" type="button">Kthehu te loja</button>
       </div>
     </section>
     <div class="hint keys">Drejto me ← → ose A D</div>
@@ -220,6 +242,8 @@
   var darkMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.8, metalness: 0.1 });
   var tireMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 });
   var rimMat = new THREE.MeshStandardMaterial({ color: 0xd5dae2, roughness: 0.25, metalness: 0.8 });
+  var trimMat = new THREE.MeshStandardMaterial({ color: 0x171a1e, roughness: 0.62, metalness: 0.15 });
+  var chromeMat = new THREE.MeshStandardMaterial({ color: 0xb9c3cd, roughness: 0.24, metalness: 0.86 });
   var headMat = new THREE.MeshStandardMaterial({ color: 0xfff6c8, emissive: 0xffe9a0, emissiveIntensity: 1.2 });
   var tailMat = new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1010, emissiveIntensity: 0.9 });
   var eyeWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
@@ -268,6 +292,66 @@
       roofY: 2.62, ws: [1.55, 1.35, 1.05, 2.5], lightY: 0.95, mouthY: 0.85, nose: 2.38, tail: -2.45, mirrorY: 1.75 }
   ];
 
+  // Named showroom models. Each inherits a body family, then gets its own proportions and make badge.
+  function scaledPath(path, sx, sy) {
+    return path.map(function (cmd) {
+      var out = cmd.slice();
+      for (var p = 1; p < out.length; p += 2) { out[p] *= sx; out[p + 1] *= sy; }
+      return out;
+    });
+  }
+  function addShowroomModel(data) {
+    var model = JSON.parse(JSON.stringify(TYPES[data.base]));
+    var sx = data.length || 1, sy = data.height || 1, sz = data.width || 1;
+    model.name = data.name; model.brand = data.brand; model.badge = data.badge || data.brand;
+    model.price = data.price; model.speed = data.speed;
+    if (data.grille) model.grille = data.grille;
+    model.body = scaledPath(model.body, sx, sy);
+    model.cabin = scaledPath(model.cabin, sx, sy);
+    if (model.glass) model.glass = scaledPath(model.glass, sx, sy);
+    model.ws = [model.ws[0] * sx, model.ws[1] * sy, model.ws[2] * sx, model.ws[3] * sy];
+    ['nose', 'tail', 'wxF', 'wxR', 'pillarX'].forEach(function (key) { if (model[key] !== undefined) model[key] *= sx; });
+    ['roofY', 'yb', 'r', 'lightY', 'mouthY', 'mirrorY'].forEach(function (key) { if (model[key] !== undefined) model[key] *= sy; });
+    model.w *= sz; model.cw *= sz;
+    if (data.spoiler !== undefined) model.spoiler = data.spoiler;
+    TYPES.push(model);
+  }
+  [
+    { name: 'BMW M3', brand: 'BMW', badge: 'BMW', grille: 'kidney', base: 1, length: 1.03, height: 0.98, width: 1.02, price: 10000, speed: 1.32 },
+    { name: 'Audi R8', brand: 'AUDI', badge: 'AUDI', base: 3, length: 1.08, height: 0.89, width: 1.04, price: 30000, speed: 1.36, spoiler: false },
+    { name: 'Mercedes-AMG GT', brand: 'AMG', badge: 'AMG', base: 3, length: 1.12, height: 0.96, width: 1.03, price: 50000, speed: 1.40 },
+    { name: 'Porsche 911 Turbo S', brand: 'PORSCHE', badge: '911', base: 3, length: 0.96, height: 0.91, width: 1.02, price: 70000, speed: 1.44, spoiler: true },
+    { name: 'Nissan GT-R Nismo', brand: 'NISSAN', badge: 'GT-R', base: 3, length: 1.08, height: 0.98, width: 1.06, price: 80000, speed: 1.48 },
+    { name: 'Toyota Supra MK5', brand: 'TOYOTA', badge: 'SUPRA', base: 3, length: 1.00, height: 0.90, width: 1.03, price: 100000, speed: 1.52, spoiler: true },
+    { name: 'Tesla Model S Plaid', brand: 'TESLA', badge: 'TESLA', base: 1, length: 1.13, height: 0.93, width: 1.04, price: 120000, speed: 1.56 },
+    { name: 'Range Rover Sport SV', brand: 'RANGE ROVER', badge: 'RR', base: 2, length: 1.06, height: 1.02, width: 1.06, price: 140000, speed: 1.60 },
+    { name: 'Ford Mustang Dark Horse', brand: 'MUSTANG', badge: '5.0', base: 3, length: 1.13, height: 0.99, width: 1.06, price: 160000, speed: 1.64, spoiler: true },
+    { name: 'Lamborghini Huracán', brand: 'LAMBORGHINI', badge: 'LAMBO', base: 3, length: 1.09, height: 0.86, width: 1.07, price: 200000, speed: 1.68, spoiler: true },
+    { name: 'Ferrari SF90', brand: 'FERRARI', badge: 'SF90', base: 3, length: 1.15, height: 0.89, width: 1.06, price: 250000, speed: 1.72, spoiler: true },
+    { name: 'Bugatti Chiron', brand: 'BUGATTI', badge: 'EB', grille: 'horseshoe', base: 3, length: 1.20, height: 0.93, width: 1.08, price: 300000, speed: 1.78, spoiler: true }
+  ].forEach(addShowroomModel);
+
+  // Keep only branded showroom cars, with a Volkswagen Golf GTI as the free starter.
+  var brandedCars = TYPES.slice(6);
+  var golfStarter = JSON.parse(JSON.stringify(TYPES[0]));
+  golfStarter.name = 'Volkswagen Golf GTI'; golfStarter.brand = 'VOLKSWAGEN'; golfStarter.badge = 'VW'; golfStarter.price = 0; golfStarter.speed = 1.00;
+  golfStarter.golfMk8 = true; golfStarter.grille = 'single'; golfStarter.spoiler = true;
+  golfStarter.r = 0.43; golfStarter.yb = 0.36; golfStarter.wxF = 1.33; golfStarter.wxR = -1.32;
+  golfStarter.w = 1.82; golfStarter.cw = 1.54; golfStarter.roofY = 1.98;
+  golfStarter.body = [
+    ['M', -2.05, 0.36], ['L', -2.05, 1.12], ['Q', -2.03, 1.29, -1.82, 1.31],
+    ['L', -0.72, 1.31], ['Q', -0.4, 1.29, -0.12, 1.27], ['L', 0.74, 1.24],
+    ['Q', 1.54, 1.2, 1.89, 1.02], ['Q', 2.07, 0.93, 2.07, 0.68], ['L', 2.07, 0.36]
+  ];
+  golfStarter.cabin = [
+    ['M', -1.82, 1.29], ['L', -1.58, 1.9], ['Q', -1.54, 1.98, -1.28, 1.98],
+    ['L', 0.34, 1.98], ['Q', 0.58, 1.98, 0.73, 1.82], ['L', 1.14, 1.29], ['L', -1.82, 1.29]
+  ];
+  golfStarter.ws = [1.14, 1.29, 0.73, 1.82]; golfStarter.pillarX = -0.25;
+  golfStarter.lightY = 1.04; golfStarter.mouthY = 0.82; golfStarter.nose = 2.07; golfStarter.tail = -2.05;
+  TYPES.splice(0, TYPES.length, golfStarter);
+  brandedCars.forEach(function (car) { TYPES.push(car); });
+
   /* ---------- player car ---------- */
   function extrude(shape, depth, bevel, seg) {
     var g = new THREE.ExtrudeGeometry(shape, {
@@ -291,7 +375,7 @@
     return m;
   }
 
-  function createCar(sp) {
+  function createCar(sp, tuning) {
     var bodyMat = new THREE.MeshPhysicalMaterial({
       color: 0xff5a1f, metalness: 0.2, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08
     });
@@ -309,7 +393,7 @@
     s.lineTo(sp.wxR + ra, sp.yb);
     s.absarc(sp.wxR, sp.yb, ra, 0, Math.PI, false);
     s.lineTo(sp.body[0][1], sp.yb);
-    car.add(new THREE.Mesh(extrude(s, sp.w, 0.12, 6), bodyMat));
+    car.add(new THREE.Mesh(extrude(s, sp.w, 0.045, 5), bodyMat));
 
     // dark underbody visible through the arches
     boxAt(car, darkMat, (sp.nose - sp.tail) - 0.3, 0.5, sp.w - 0.2, (sp.nose + sp.tail) / 2, sp.yb + 0.27, 0);
@@ -317,7 +401,7 @@
     // cabin (painted roof) + glass
     var c = new THREE.Shape();
     pathFrom(sp.cabin, c);
-    car.add(new THREE.Mesh(extrude(c, sp.cw, 0.08, 5), bodyMat));
+    car.add(new THREE.Mesh(extrude(c, sp.cw, 0.025, 4), bodyMat));
 
     var g = new THREE.Shape();
     var belt = sp.cabin[0][2];
@@ -334,13 +418,37 @@
         if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
       });
     }
-    var glass = new THREE.Mesh(new THREE.ExtrudeGeometry(g, { depth: sp.cw + 0.22, bevelEnabled: false }), glassMat);
+    var carGlassMat = glassMat.clone();
+    var glass = new THREE.Mesh(new THREE.ExtrudeGeometry(g, { depth: sp.cw + 0.22, bevelEnabled: false }), carGlassMat);
     glass.geometry.translate(0, 0, -(sp.cw + 0.22) / 2);
     car.add(glass);
+
+    // Windshields are separate slanted glass panes, like a finished road car.
+    var ws = sp.ws;
+    var frontDx = ws[0] - ws[2], frontDy = ws[3] - ws[1];
+    var frontLen = Math.sqrt(frontDx * frontDx + frontDy * frontDy);
+    var frontGlass = new THREE.Mesh(new THREE.BoxGeometry(0.035, frontLen, sp.cw * 0.86), carGlassMat);
+    frontGlass.rotation.z = Math.atan2(frontDx, frontDy);
+    frontGlass.position.set((ws[0] + ws[2]) / 2, (ws[1] + ws[3]) / 2, 0);
+    car.add(frontGlass);
+    var rearBottom = sp.cabin[0], rearTop = sp.cabin[1];
+    var rearDx = rearTop[1] - rearBottom[1], rearDy = rearTop[2] - rearBottom[2];
+    var rearLen = Math.sqrt(rearDx * rearDx + rearDy * rearDy);
+    var rearGlass = new THREE.Mesh(new THREE.BoxGeometry(0.035, rearLen, sp.cw * 0.82), carGlassMat);
+    rearGlass.rotation.z = -Math.atan2(rearDx, rearDy);
+    rearGlass.position.set((rearBottom[1] + rearTop[1]) / 2, (rearBottom[2] + rearTop[2]) / 2, 0);
+    car.add(rearGlass);
 
     if (sp.pillarX !== undefined) {
       var ph = sp.roofY - 0.12 - belt;
       boxAt(car, bodyMat, 0.1, ph, sp.cw + 0.26, sp.pillarX, belt + ph / 2, 0);
+    }
+    if (sp.golfMk8) {
+      boxAt(car, bodyMat, 0.075, 0.58, sp.cw + 0.16, -1.38, 1.63, 0);
+      boxAt(car, bodyMat, 0.075, 0.68, sp.cw + 0.16, 0.62, 1.62, 0);
+      // The Mk8 has a compact roof spoiler and small shark-fin antenna.
+      var antenna = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 4), darkMat);
+      antenna.rotation.z = -0.25; antenna.position.set(-0.7, sp.roofY + 0.08, 0); car.add(antenna);
     }
 
     // mirrors
@@ -350,6 +458,18 @@
       boxAt(car, bodyMat, 0.2, 0.11, 0.16, mirrorX, mirrorY, side * (halfW + 0.17));
     });
 
+    // Door seams, handles and lower side trim give the body more production-car detail.
+    [-1, 1].forEach(function (side) {
+      var sideZ = side * (halfW + 0.055);
+      [sp.wxR + 0.5, sp.wxF - 0.3].forEach(function (doorX) {
+        boxAt(car, trimMat, 0.022, 0.62, 0.018, doorX, 0.83, sideZ);
+      });
+      [sp.wxR + 0.65, sp.wxF - 0.58].forEach(function (handleX) {
+        boxAt(car, chromeMat, 0.19, 0.035, 0.025, handleX, 1.12, sideZ + side * 0.012);
+      });
+      boxAt(car, darkMat, 1.35, 0.075, 0.05, (sp.wxR + sp.wxF) / 2, sp.yb + 0.1, side * (halfW + 0.035));
+    });
+
     // bumpers
     [sp.nose + 0.15, sp.tail - 0.15].forEach(function (bx) {
       boxAt(car, darkMat, 0.14, 0.2, sp.w, bx, sp.yb + 0.15, 0);
@@ -357,18 +477,65 @@
 
     // lights
     [-1, 1].forEach(function (side) {
-      var h = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 16), headMat);
-      h.scale.set(0.7, 1, 1.3);
-      h.position.set(sp.nose + 0.08, sp.lightY, side * (halfW - 0.19));
-      car.add(h);
+      boxAt(car, headMat, 0.09, 0.12, 0.42, sp.nose + 0.06, sp.lightY, side * (halfW - 0.23));
       boxAt(car, tailMat, 0.08, 0.15, 0.4, sp.tail - 0.15, sp.lightY + 0.05, side * (halfW - 0.23));
     });
+
+    // Front grille with slim metallic bars; BMW gets its split kidney layout.
+    var grilleY = sp.lightY - 0.2;
+    if (sp.grille === 'kidney') {
+      [-1, 1].forEach(function (side) {
+        boxAt(car, darkMat, 0.09, 0.31, 0.19, sp.nose + 0.045, grilleY, side * 0.13);
+        boxAt(car, chromeMat, 0.035, 0.35, 0.025, sp.nose + 0.09, grilleY, side * 0.235);
+        [-0.07, 0, 0.07].forEach(function (off) {
+          boxAt(car, chromeMat, 0.025, 0.025, 0.15, sp.nose + 0.09, grilleY + off, side * 0.13);
+        });
+      });
+    } else {
+      var grilleWidth = Math.min(0.78, sp.w * 0.48);
+      boxAt(car, darkMat, 0.09, 0.29, grilleWidth, sp.nose + 0.045, grilleY, 0);
+      [-0.085, 0, 0.085].forEach(function (off) {
+        boxAt(car, chromeMat, 0.025, 0.025, grilleWidth * 0.86, sp.nose + 0.09, grilleY + off, 0);
+      });
+      if (sp.grille === 'horseshoe') {
+        boxAt(car, chromeMat, 0.035, 0.33, 0.035, sp.nose + 0.1, grilleY, -grilleWidth * 0.48);
+        boxAt(car, chromeMat, 0.035, 0.33, 0.035, sp.nose + 0.1, grilleY, grilleWidth * 0.48);
+      }
+    }
 
     if (sp.spoiler) {
       boxAt(car, bodyMat, 0.5, 0.06, sp.w - 0.15, sp.tail + 0.1, sp.roofY - 0.1, 0);
       [-1, 1].forEach(function (side) {
         boxAt(car, darkMat, 0.08, 0.22, 0.08, sp.tail + 0.1, sp.roofY - 0.22, side * (halfW - 0.4));
       });
+    }
+    if (tuning && tuning.spoiler) {
+      // Bolt-on performance wing, wider and higher than the factory lip.
+      boxAt(car, darkMat, 0.42, 0.075, sp.w * 0.88, sp.tail + 0.04, sp.roofY + 0.02, 0);
+      [-1, 1].forEach(function (side) {
+        boxAt(car, chromeMat, 0.08, 0.3, 0.075, sp.tail + 0.08, sp.roofY - 0.12, side * (halfW * 0.34));
+      });
+    }
+    if (sp.golfMk8) {
+      // Slim light bar, hatch seam, rear wiper and dual GTI exhaust tips.
+      var gtiRed = new THREE.MeshStandardMaterial({ color: 0xe51b32, emissive: 0x5a0710, emissiveIntensity: 0.35, metalness: 0.18, roughness: 0.3 });
+      boxAt(car, gtiRed, 0.035, 0.035, 0.66, sp.nose + 0.095, grilleY + 0.115, 0);
+      boxAt(car, headMat, 0.035, 0.035, 1.05, sp.nose + 0.08, sp.lightY + 0.16, 0);
+      boxAt(car, trimMat, 0.035, 0.025, sp.w * 0.78, sp.tail - 0.02, 1.18, 0);
+      boxAt(car, darkMat, 0.38, 0.035, 0.045, sp.tail + 0.42, 1.48, 0);
+      [-1, 1].forEach(function (side) {
+        var exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.17, 16), chromeMat);
+        exhaust.rotation.z = Math.PI / 2;
+        exhaust.position.set(sp.tail - 0.19, sp.yb + 0.13, side * 0.48); car.add(exhaust);
+      });
+      var badgeRing = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.018, 8, 28), chromeMat);
+      badgeRing.rotation.y = Math.PI / 2; badgeRing.position.set(sp.nose + 0.15, grilleY, 0); car.add(badgeRing);
+      var frontVw = carDecal('VW', 0.16, 0.11); frontVw.rotation.y = Math.PI / 2;
+      frontVw.position.set(sp.nose + 0.17, grilleY, 0); car.add(frontVw);
+      var rearBadge = badgeRing.clone(); rearBadge.rotation.y = -Math.PI / 2;
+      rearBadge.position.set(sp.tail - 0.1, 1.02, 0); car.add(rearBadge);
+      var rearVw = carDecal('VW', 0.16, 0.11); rearVw.rotation.y = -Math.PI / 2;
+      rearVw.position.set(sp.tail - 0.12, 1.02, 0); car.add(rearVw);
     }
     if (sp.bed) {
       var top = 1.42;
@@ -456,16 +623,20 @@
     makeWheel(sp.wxF, tz); makeWheel(sp.wxF, -tz);
     makeWheel(sp.wxR, tz); makeWheel(sp.wxR, -tz);
 
-    var doorLogo = brandPlate('TE REMI', 1.55, 0.36);
-    doorLogo.position.set(-0.1, 0.86, halfW + 0.035); car.add(doorLogo);
-    var otherDoorLogo = brandPlate('TE REMI', 1.55, 0.36);
-    otherDoorLogo.rotation.y = Math.PI; otherDoorLogo.position.set(-0.1, 0.86, -halfW - 0.035); car.add(otherDoorLogo);
-    var roofLogo = brandPlate('TE REMI', 1.55, 0.36);
+    var doorLogo = carDecal('TE REMI', 1.3, 0.28);
+    doorLogo.position.set(-0.1, 0.9, halfW + 0.055); car.add(doorLogo);
+    var otherDoorLogo = carDecal('TE REMI', 1.3, 0.28);
+    otherDoorLogo.rotation.y = Math.PI; otherDoorLogo.position.set(-0.1, 0.9, -halfW - 0.055); car.add(otherDoorLogo);
+    var roofLogo = carDecal('TE REMI', 1.3, 0.28);
     roofLogo.rotation.x = -Math.PI / 2; roofLogo.position.set(-0.18, sp.roofY + 0.025, 0); car.add(roofLogo);
+    if (sp.brand && !sp.golfMk8) {
+      var makeBadge = carDecal(sp.badge || sp.brand, 0.7, 0.19);
+      makeBadge.rotation.y = Math.PI / 2; makeBadge.position.set(sp.nose + 0.16, sp.lightY, 0); car.add(makeBadge);
+    }
 
     car.traverse(function (o) { if (o.isMesh) { o.castShadow = true; } });
     return {
-      car: car, bodyMat: bodyMat, wheels: wheels, eyes: eyes, face: face,
+      car: car, bodyMat: bodyMat, wheels: wheels, eyes: eyes, face: face, glassMat: carGlassMat,
       hl: (sp.nose - sp.tail) / 2 + 0.12, hw: halfW + 0.12, wheelR: sp.r
     };
   }
@@ -482,9 +653,20 @@
 
   var typeIdx = 0;
   var coins = 0, COIN_KEY = 'te-remi-drive-coins';
-  var ownedCars = [0], OWNED_KEY = 'te-remi-drive-owned-cars';
+  var ownedCars = [0], OWNED_KEY = 'te-remi-drive-owned-cars-v2';
   var RIM_OWNED_KEY = 'te-remi-drive-owned-rims';
   var RIM_SELECTED_KEY = 'te-remi-drive-selected-rim';
+  var TUNING_KEY = 'te-remi-drive-tuning-v1';
+  var tuningByCar = {};
+  try { tuningByCar = JSON.parse(localStorage.getItem(TUNING_KEY) || '{}') || {}; } catch (e) { tuningByCar = {}; }
+  function getTuning(i) {
+    var saved = tuningByCar[String(i)] || {};
+    return { engine: Math.max(0, Math.min(5, saved.engine | 0)), trans: Math.max(0, Math.min(5, saved.trans | 0)), spoiler: !!saved.spoiler, tint: saved.tint || '#1b2a38' };
+  }
+  function saveTuning(i, tune) {
+    tuningByCar[String(i)] = tune;
+    try { localStorage.setItem(TUNING_KEY, JSON.stringify(tuningByCar)); } catch (e) {}
+  }
   var RIM_OPTIONS = [
     { name: 'Origjinale', price: 0, color: 0xd5dae2, spoke: 0x30343a, glow: 0xbfc7d2, count: 5 },
     { name: 'Sport', price: 2500, color: 0xf1f4f8, spoke: 0xcbd3dd, glow: 0xffffff, count: 8 },
@@ -514,7 +696,7 @@
   if (ownedRims.indexOf(0) < 0) ownedRims.push(0);
   try { currentRim = parseInt(localStorage.getItem(RIM_SELECTED_KEY) || '0', 10) || 0; } catch (e) { currentRim = 0; }
   if (ownedRims.indexOf(currentRim) < 0) currentRim = 0;
-  var eyesOn = true;
+  var eyesOn = false;
   var bodyMat = null, wheels = [], eyes = [], faceGroup = null;
   var pHL = 2.2, pHW = 1.0, wheelR = 0.45;
   var target = new THREE.Color('#ff5a1f');
@@ -528,9 +710,11 @@
       carHolder.remove(old);
       disposeTree(old);
     }
-    var built = createCar(TYPES[typeIdx]);
+    var tune = getTuning(typeIdx);
+    var built = createCar(TYPES[typeIdx], tune);
     carHolder.add(built.car);
     bodyMat = built.bodyMat;
+    built.glassMat.color.set(tune.tint);
     wheels = built.wheels;
     eyes = built.eyes;
     faceGroup = built.face;
@@ -577,6 +761,16 @@
     if (tex.colorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
     return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
   }
+  function carDecal(text, w, h) {
+    var canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 160;
+    var ctx = canvas.getContext('2d');
+    ctx.font = 'bold 82px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(10,13,17,.86)';
+    ctx.strokeText(text, 256, 82, 490); ctx.fillStyle = '#fff'; ctx.fillText(text, 256, 82, 490);
+    var tex = new THREE.CanvasTexture(canvas);
+    if (tex.colorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  }
   var sideLogo = brandPlate('TE REMI', 1.75, 0.55);
   sideLogo.rotation.y = Math.PI / 2; sideLogo.position.set(1.19, 1.27, 0.05); serviceGroup.add(sideLogo);
   var rearLogo = brandPlate('TE REMI', 1.65, 0.5);
@@ -614,6 +808,55 @@
   var gRing2 = new THREE.Mesh(new THREE.RingGeometry(4.0, 4.03, 128), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18 }));
   gRing2.rotation.x = -Math.PI / 2; gRing2.position.y = 0.01;
   garageGroup.add(gRing2);
+  var shopWall = new THREE.MeshStandardMaterial({ color: 0x20242b, roughness: 0.8, metalness: 0.12 });
+  var shopTrim = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.42, metalness: 0.25 });
+  var shopGlass = new THREE.MeshStandardMaterial({ color: 0x111820, roughness: 0.24, metalness: 0.55 });
+  function garageBox(geo, mat, x, y, z) {
+    var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+    garageGroup.add(m); return m;
+  }
+  // Branded service bay with a clear opening for the car to drive inside.
+  garageBox(new THREE.BoxGeometry(13.2, 5.7, 0.45), shopWall, 0, 2.85, -5.5);
+  garageBox(new THREE.BoxGeometry(13.7, 0.35, 6.4), shopWall, 0, 5.75, -2.5);
+  [-5.4, 5.4].forEach(function (x) {
+    garageBox(new THREE.BoxGeometry(0.5, 5.6, 0.75), shopTrim, x, 2.8, -4.9);
+    garageBox(new THREE.BoxGeometry(2.4, 2.5, 0.12), shopGlass, x * 0.68, 2.45, -5.23);
+  });
+  garageBox(new THREE.BoxGeometry(4.2, 0.22, 0.7), shopTrim, 0, 5.18, -4.95);
+  var shopSign = brandPlate('TE REMI', 5.4, 0.86);
+  shopSign.position.set(0, 5.55, -5.22); garageGroup.add(shopSign);
+  [-3.4, 3.4].forEach(function (x) {
+    garageBox(new THREE.BoxGeometry(0.16, 3.3, 0.2), shopTrim, x, 1.65, -0.2);
+    garageBox(new THREE.BoxGeometry(0.2, 0.1, 0.8), shopWall, x, 0.04, -0.2);
+  });
+  var shopLampMat = new THREE.MeshBasicMaterial({ color: 0xffe3b2 });
+  [-2.2, 0, 2.2].forEach(function (x) {
+    garageBox(new THREE.BoxGeometry(0.75, 0.09, 0.3), shopLampMat, x, 5.35, -1.6);
+    var lamp = new THREE.PointLight(0xffd39a, 0.38, 9); lamp.position.set(x, 5.1, -1.3); garageGroup.add(lamp);
+  });
+  // Te Remi technicians wait beside the service bay and animate during custom work.
+  var garageCrew = [];
+  var mechanicJacket = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.76 });
+  var mechanicPants = new THREE.MeshStandardMaterial({ color: 0x20242b, roughness: 0.82 });
+  var mechanicSkin = new THREE.MeshStandardMaterial({ color: 0xe0b08a, roughness: 0.82 });
+  function addGarageMechanic(x, phase) {
+    var g = new THREE.Group(); g.position.set(x, 0, 0.1); g.visible = false;
+    var body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.28), mechanicJacket); body.position.y = 1.08; g.add(body);
+    var mark = brandPlate('TE REMI', 0.37, 0.1); mark.position.set(0, 1.1, 0.145); g.add(mark);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), mechanicSkin); head.position.y = 1.58; g.add(head);
+    var arms = [];
+    [-1, 1].forEach(function (side) {
+      var arm = new THREE.Group(); arm.position.set(side * 0.25, 1.3, 0);
+      var sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.48, 0.15), mechanicJacket); sleeve.position.y = -0.2; arm.add(sleeve);
+      var glove = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mechanicPants); glove.position.y = -0.46; arm.add(glove);
+      g.add(arm); arms.push(arm);
+    });
+    [-0.11, 0.11].forEach(function (dx) {
+      var leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.16), mechanicPants); leg.position.set(dx, 0.38, 0); g.add(leg);
+    });
+    garageGroup.add(g); garageCrew.push({ group: g, arms: arms, phase: phase });
+  }
+  addGarageMechanic(-2.55, 0); addGarageMechanic(2.55, Math.PI);
 
   /* ---------- road set ---------- */
   var LANE = 4;                 // lane width; lane centres at -4, 0, 4
@@ -623,9 +866,19 @@
   var road = new THREE.Mesh(new THREE.PlaneGeometry(12, 420), new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.9, metalness: 0.05 }));
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -170); road.receiveShadow = true;
   roadGroup.add(road);
-  var verge = new THREE.Mesh(new THREE.PlaneGeometry(220, 420), new THREE.MeshStandardMaterial({ color: 0x0f1216, roughness: 1 }));
-  verge.rotation.x = -Math.PI / 2; verge.position.set(0, -0.03, -170);
+  var verge = new THREE.Mesh(new THREE.PlaneGeometry(260, 420), new THREE.MeshStandardMaterial({ color: 0x29442c, roughness: 1 }));
+  verge.rotation.x = -Math.PI / 2; verge.position.set(0, -0.08, -170);
   roadGroup.add(verge);
+  // Wide hard shoulders on both sides, as on a German Autobahn.
+  var shoulderMat = new THREE.MeshStandardMaterial({ color: 0x292d32, roughness: 0.95 });
+  [-7.8, 7.8].forEach(function (x) {
+    var shoulder = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 420), shoulderMat);
+    shoulder.rotation.x = -Math.PI / 2; shoulder.position.set(x, 0.004, -170); shoulder.receiveShadow = true;
+    roadGroup.add(shoulder);
+    var shoulderLine = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 420), new THREE.MeshBasicMaterial({ color: 0xf2f2ee }));
+    shoulderLine.rotation.x = -Math.PI / 2; shoulderLine.position.set(x + (x > 0 ? 1.72 : -1.72), 0.016, -170);
+    roadGroup.add(shoulderLine);
+  });
   [-5.8, 5.8].forEach(function (x) {
     var edge = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 420), new THREE.MeshBasicMaterial({ color: 0xe8eaee }));
     edge.rotation.x = -Math.PI / 2; edge.position.set(x, 0.015, -170);
@@ -642,7 +895,7 @@
 
   // lane dashes
   var dashGeo = new THREE.PlaneGeometry(0.22, 4);
-  var dashMat = new THREE.MeshBasicMaterial({ color: 0xffb21f });
+  var dashMat = new THREE.MeshBasicMaterial({ color: 0xf3f4f4 });
   var dashes = [];
   [-2, 2].forEach(function (x) {
     for (var i = 0; i < 20; i++) {
@@ -655,7 +908,23 @@
     }
   });
 
-  // roadside lamps and trees
+  // Steel crash barriers and reflector posts along the Autobahn shoulders.
+  var barrierMat = new THREE.MeshStandardMaterial({ color: 0x87919b, roughness: 0.32, metalness: 0.78 });
+  var reflectorMat = new THREE.MeshStandardMaterial({ color: 0xf8f1dc, emissive: 0x4b4639, roughness: 0.3 });
+  var scenery = [];
+  [-1, 1].forEach(function (side) {
+    for (var j = 0; j < 28; j++) {
+      var rz = 16 - j * 7.2;
+      var railSection = new THREE.Group();
+      var post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.9, 0.14), barrierMat); post.position.y = 0.45; railSection.add(post);
+      var beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 7.25), barrierMat); beam.position.set(0, 0.83, -3.45); railSection.add(beam);
+      var reflector = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.12, 0.12), reflectorMat); reflector.position.set(-side * 0.1, 0.94, 0); railSection.add(reflector);
+      railSection.position.set(side * 10.5, 0, rz); roadGroup.add(railSection);
+      scenery.push({ o: railSection, z: rz });
+    }
+  });
+
+  // Autobahn roadside lamps and trees beyond the crash barriers.
   var poleGeo = new THREE.CylinderGeometry(0.1, 0.13, 5.5, 8);
   var poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.7 });
   var lampGeo = new THREE.SphereGeometry(0.3, 12, 10);
@@ -664,14 +933,13 @@
   var trunkMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 1 });
   var coneGeo = new THREE.ConeGeometry(1.5, 4.2, 8);
   var coneMat = new THREE.MeshStandardMaterial({ color: 0x16382a, roughness: 1 });
-  var scenery = [];
   [-1, 1].forEach(function (side) {
     for (var i = 0; i < 12; i++) {
       var z = 18 - i * 16;
       var lamp = new THREE.Group();
       var pole = new THREE.Mesh(poleGeo, poleMat); pole.position.y = 2.75; lamp.add(pole);
       var head = new THREE.Mesh(lampGeo, lampMat); head.position.y = 5.6; lamp.add(head);
-      lamp.position.set(side * 7, 0, z);
+      lamp.position.set(side * 9.5, 0, z);
       roadGroup.add(lamp);
       scenery.push({ o: lamp, z: z });
 
@@ -679,7 +947,7 @@
       var trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 0.7; tree.add(trunk);
       var cone = new THREE.Mesh(coneGeo, coneMat); cone.position.y = 3.3; tree.add(cone);
       var tz = z - 8;
-      tree.position.set(side * rand(10, 16), 0, tz);
+      tree.position.set(side * rand(14, 23), 0, tz);
       var sc = rand(0.8, 1.4);
       tree.scale.set(sc, sc, sc);
       roadGroup.add(tree);
@@ -814,12 +1082,15 @@
       target.set(c[1]);
       cname.textContent = c[0];
       spray(c[1]);
+      showGarageWork('Ekipi Te Remi po ta ndryshon ngjyrën.');
     });
     swBox.appendChild(b);
   });
   var modelBox = document.getElementById('models');
   var modelButtons = [];
   var carInfo = document.getElementById('carInfo');
+  var homeCarInfo = document.getElementById('homeCarInfo');
+  var homeCoins = document.getElementById('homeCoins');
   function formatCoins(value) { return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function updateModelButtons() {
     TYPES.forEach(function (t, i) {
@@ -832,7 +1103,10 @@
     var selected = TYPES[typeIdx];
     var priceLabel = selected.price === 0 ? 'Falas' : (ownedCars.indexOf(typeIdx) >= 0 ? 'E blerë' : 'Çmimi ' + formatCoins(selected.price) + ' monedha');
     carInfo.textContent = selected.name + ' · ' + priceLabel + ' · ' + selected.speed.toFixed(2) + '× shpejtësia';
+    homeCarInfo.textContent = selected.name;
+    homeCoins.textContent = formatCoins(coins) + ' 🪙';
     updateRimButtons();
+    updateTuningButtons();
   }
   var rimBox = document.getElementById('rims');
   var rimButtons = [];
@@ -847,6 +1121,72 @@
       b.title = rim.name + ' · ' + (owned ? 'E blerë' : formatCoins(rim.price) + ' monedha');
     });
   }
+  var ENGINE_COSTS = [7000, 14000, 25000, 40000, 60000];
+  var TRANS_COSTS = [5000, 10000, 18000, 30000, 45000];
+  var TINTS = [
+    { name: 'Origjinale', color: '#1b2a38' }, { name: 'Smoke', color: '#111820' },
+    { name: 'Blu', color: '#14283f' }, { name: 'Bronz', color: '#383027' }
+  ];
+  var tintBox = document.getElementById('glassTints');
+  var tintButtons = [];
+  var spoilerButton = document.getElementById('spoilerUpgrade');
+  var engineButton = document.getElementById('engineUpgrade');
+  var transButton = document.getElementById('transUpgrade');
+  var tuningInfo = document.getElementById('tuningInfo');
+  function updateTuningButtons() {
+    var tune = getTuning(typeIdx);
+    tintButtons.forEach(function (b, i) { b.setAttribute('aria-pressed', tune.tint === TINTS[i].color ? 'true' : 'false'); });
+    spoilerButton.textContent = tune.spoiler ? 'I montuar · E BLERË' : 'Bleje · 15,000 🪙';
+    spoilerButton.setAttribute('aria-pressed', tune.spoiler ? 'true' : 'false');
+    engineButton.textContent = tune.engine >= 5 ? 'Motori · MAX' : 'Motori ' + tune.engine + '/5 · Upgrade · ' + formatCoins(ENGINE_COSTS[tune.engine]) + ' 🪙';
+    transButton.textContent = tune.trans >= 5 ? 'Transmisioni · MAX' : 'Transmisioni ' + tune.trans + '/5 · Upgrade · ' + formatCoins(TRANS_COSTS[tune.trans]) + ' 🪙';
+    var maxSpeed = Math.round(78 * TYPES[typeIdx].speed * (1 + tune.engine * 0.05) * 3.2);
+    var response = Math.round((1.3 + tune.trans * 0.45) / 1.3 * 100);
+    tuningInfo.textContent = 'Top speed: ' + maxSpeed + ' km/h · Përshpejtimi: ' + response + '% e nivelit bazë';
+  }
+  TINTS.forEach(function (tint, i) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = tint.name;
+    b.addEventListener('click', function () {
+      var tune = getTuning(typeIdx); tune.tint = tint.color; saveTuning(typeIdx, tune);
+      buildPlayer(); updateTuningButtons();
+      showGarageWork('Ekipi Te Remi po ta ndërron ngjyrën e xhamave: ' + tint.name + '.');
+    });
+    tintButtons.push(b); tintBox.appendChild(b);
+  });
+  document.getElementById('spoilerUpgrade').addEventListener('click', function () {
+    var tune = getTuning(typeIdx);
+    if (tune.spoiler) { elNotice.textContent = 'Spoileri sportiv është i montuar në këtë kerr.'; elNotice.hidden = false; noticeT = 2.8; return; }
+    var price = 15000;
+    if (coins < price) { elNotice.textContent = 'Të duhen edhe ' + formatCoins(price - coins) + ' monedha për spoilerin!'; elNotice.hidden = false; noticeT = 2.8; return; }
+    coins -= price; tune.spoiler = true; saveTuning(typeIdx, tune);
+    try { localStorage.setItem(COIN_KEY, String(coins)); } catch (e) {}
+    elCoins.textContent = String(coins); updateModelButtons(); buildPlayer(); updateTuningButtons();
+    showGarageWork('Ekipi Te Remi ta montoi spoilerin sportiv!');
+  });
+  function buyPerformanceUpgrade(kind) {
+    var tune = getTuning(typeIdx), isEngine = kind === 'engine';
+    var level = isEngine ? tune.engine : tune.trans;
+    var costs = isEngine ? ENGINE_COSTS : TRANS_COSTS;
+    if (level >= 5) { elNotice.textContent = (isEngine ? 'Motori' : 'Transmisioni') + ' është në nivelin maksimal!'; elNotice.hidden = false; noticeT = 2.8; return; }
+    var price = costs[level];
+    if (coins < price) { elNotice.textContent = 'Të duhen edhe ' + formatCoins(price - coins) + ' monedha për upgrade!'; elNotice.hidden = false; noticeT = 2.8; return; }
+    coins -= price;
+    if (isEngine) tune.engine++; else tune.trans++;
+    saveTuning(typeIdx, tune);
+    try { localStorage.setItem(COIN_KEY, String(coins)); } catch (e) {}
+    elCoins.textContent = String(coins); updateModelButtons(); updateTuningButtons();
+    if (isEngine) {
+      var topGain = Math.round(78 * TYPES[typeIdx].speed * 0.05 * 3.2);
+      showGarageWork('Motori u përmirësua! Top speed u rrit rreth +' + topGain + ' km/h.');
+    } else {
+      var accelGain = Math.round(((1.3 + tune.trans * 0.45) / (1.3 + (tune.trans - 1) * 0.45) - 1) * 100);
+      showGarageWork('Transmisioni u përmirësua! Përshpejtimi u rrit rreth +' + accelGain + '%.');
+    }
+  }
+  engineButton.addEventListener('click', function () { buyPerformanceUpgrade('engine'); });
+  transButton.addEventListener('click', function () { buyPerformanceUpgrade('trans'); });
+  updateTuningButtons();
   RIM_OPTIONS.forEach(function (rim, i) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'chip';
@@ -867,6 +1207,7 @@
       currentRim = i;
       try { localStorage.setItem(RIM_SELECTED_KEY, String(currentRim)); } catch (e) {}
       buildPlayer(); updateModelButtons();
+      showGarageWork('Ekipi Te Remi po t’i vendos fellnet ' + rim.name + '.');
     });
     rimBox.appendChild(b);
   });
@@ -888,6 +1229,7 @@
     typeIdx = i;
     buildPlayer();
     updateModelButtons();
+    showGarageWork('Ekipi Te Remi po ta përgatit ' + car.name + '.');
   }
   TYPES.forEach(function (t, i) {
     var b = document.createElement('button');
@@ -908,7 +1250,8 @@
   });
 
   /* ---------- game state ---------- */
-  var STATE = 'garage';
+  var STATE = 'garage', garageView = 'home';
+  var garageEnterT = 0, garageWorkT = 0;
   var S = 0, dist = 0, tPlay = 0, px = 0, vx = 0, spawnT = 0, crashT = 0, shake = 0, spin = 0;
   var repairUsed = false, repairPending = false;
   var boostT = 0, noticeT = 0;
@@ -934,6 +1277,7 @@
   function setState(s) {
     STATE = s;
     document.body.setAttribute('data-state', s);
+    document.body.setAttribute('data-garage-view', garageView);
     var inGarage = s === 'garage';
     garageGroup.visible = inGarage;
     roadGroup.visible = !inGarage;
@@ -949,11 +1293,21 @@
       elNotice.hidden = false;
     }
   }
+  function showGarageWork(message) {
+    if (STATE !== 'garage') return;
+    garageEnterT = 0; garageWorkT = 2.4;
+    player.position.z = 0;
+    player.rotation.set(0, Math.PI - 0.6, 0);
+    garageCrew.forEach(function (worker) { worker.group.visible = true; });
+    elNotice.textContent = message;
+    elNotice.hidden = false;
+  }
   function startGame() {
     clearEnemies();
-    S = 26; dist = 0; tPlay = 0; px = 0; vx = 0; spawnT = 0.6; crashT = 0; shake = 0; spin = 0;
+    S = 0; dist = 0; tPlay = 0; px = 0; vx = 0; spawnT = 0.6; crashT = 0; shake = 0; spin = 0;
     repairUsed = false; repairPending = false;
     boostT = 0; noticeT = 0; serviceGroup.visible = false; crew.forEach(function (g) { g.visible = false; });
+    garageEnterT = 0; garageWorkT = 0; garageCrew.forEach(function (worker) { worker.group.visible = false; });
     elNotice.hidden = true; elBoost.hidden = true;
     shownScore = -1; shownSpeed = -1; shownLevel = -1;
     player.position.set(0, 0, 0);
@@ -964,6 +1318,21 @@
     clearEnemies();
     player.position.set(0, 0, 0);
     player.rotation.set(0, Math.PI - 0.6, 0);
+    garageEnterT = 0; garageWorkT = 0; garageCrew.forEach(function (worker) { worker.group.visible = false; });
+    garageView = 'home';
+    setState('garage');
+  }
+  function openGarage() {
+    garageView = 'customize';
+    garageWorkT = 0; garageCrew.forEach(function (worker) { worker.group.visible = false; });
+    player.position.set(0, 0, 9);
+    player.rotation.set(0, 0, 0);
+    garageEnterT = 1.5;
+    setState('garage');
+  }
+  function backToHome() {
+    garageEnterT = 0; garageWorkT = 0; garageCrew.forEach(function (worker) { worker.group.visible = false; });
+    garageView = 'home';
     setState('garage');
   }
   function crash(e) {
@@ -988,7 +1357,8 @@
     player.rotation.set(0, 0, 0);
     vx = 0; spin = 0; shake = 0; boostT = 0;
     var level = Math.min(10, Math.floor(dist / 200) + 1);
-    S = Math.min(26 + tPlay * 0.65 + (level - 1) * 2.2, 78) * TYPES[typeIdx].speed;
+    var tune = getTuning(typeIdx);
+    S = Math.min(26 + tPlay * 0.65 + (level - 1) * 2.2, 78) * TYPES[typeIdx].speed * (1 + tune.engine * 0.05);
     spawnT = 0.8; repairPending = false;
     setState('play');
     elNotice.textContent = 'Kerri u ndreq — loja vazhdon nga këtu!';
@@ -1007,6 +1377,9 @@
   }
 
   document.getElementById('start').addEventListener('click', startGame);
+  document.getElementById('openGarage').addEventListener('click', openGarage);
+  document.getElementById('backToHome').addEventListener('click', backToHome);
+  document.getElementById('backToHomeBottom').addEventListener('click', backToHome);
   document.getElementById('again').addEventListener('click', startGame);
   document.getElementById('toGarage').addEventListener('click', toGarage);
 
@@ -1136,8 +1509,26 @@
     burstStep(sparkB, dt, 14);
 
     if (STATE === 'garage') {
-      if (!dragging) player.rotation.y += dt * 0.45;
-      spinWheels(dt, 2);
+      if (garageEnterT > 0) {
+        garageEnterT = Math.max(0, garageEnterT - dt);
+        player.position.z = 9 * garageEnterT / 1.5;
+        player.rotation.set(0, 0, 0);
+        if (garageEnterT === 0) { player.position.z = 0; player.rotation.y = Math.PI - 0.6; }
+      } else if (!dragging && garageWorkT <= 0) player.rotation.y += dt * 0.45;
+      if (garageWorkT > 0) {
+        garageWorkT = Math.max(0, garageWorkT - dt);
+        garageCrew.forEach(function (worker) {
+          var swing = Math.sin(tt * 8 + worker.phase) * 0.42;
+          worker.arms[0].rotation.z = swing;
+          worker.arms[1].rotation.z = -swing * 0.8;
+          worker.group.position.y = Math.abs(Math.sin(tt * 8 + worker.phase)) * 0.025;
+        });
+        if (garageWorkT === 0) {
+          garageCrew.forEach(function (worker) { worker.group.visible = false; });
+          elNotice.hidden = true;
+        }
+      }
+      spinWheels(dt, garageEnterT > 0 ? 20 : (garageWorkT > 0 ? 0 : 2));
       animateEyes(tt);
       var kz = aspect < 0.95 ? 1 + (0.95 - aspect) * 1.6 : 1;
       camera.position.set(0, 3.4 * kz, 10.5 * kz);
@@ -1148,11 +1539,13 @@
         var level = Math.min(10, Math.floor(dist / 200) + 1);
         var baseSpeed = Math.min(26 + tPlay * 0.65 + (level - 1) * 2.2, 78);
         boostT = Math.max(0, boostT - dt);
-        S = baseSpeed * TYPES[typeIdx].speed * (boostT > 0 ? 1.55 : 1);
+        var tune = getTuning(typeIdx);
+        var targetSpeed = baseSpeed * TYPES[typeIdx].speed * (1 + tune.engine * 0.05) * (boostT > 0 ? 1.55 : 1);
+        S += (targetSpeed - S) * Math.min(1, dt * (1.3 + tune.trans * 0.45));
         if (noticeT > 0) { noticeT -= dt; if (noticeT <= 0) elNotice.hidden = true; }
         var inp = (inR ? 1 : 0) - (inL ? 1 : 0);
         vx += (inp * 14 - vx) * Math.min(1, dt * 9);
-        px = clamp(px + vx * dt, -5.0, 5.0);
+        px = clamp(px + vx * dt, -16.0, 16.0);
         dist += S * dt;
         spawnT -= dt;
         if (spawnT <= 0 && tPlay > 1.0) trySpawn();
