@@ -122,27 +122,10 @@
   @media (pointer: coarse) { .keys { display: none !important; } }
 
   #nogl { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted); background: var(--bg); }
-  #accountGate { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 22px; background: rgba(8, 10, 13, .9); backdrop-filter: blur(12px); }
-  #accountGate[hidden] { display: none; }
-  .account-card { width: min(100%, 370px); box-sizing: border-box; padding: 26px; border: 1px solid var(--line); border-radius: 18px; background: #171a20; text-align: center; box-shadow: 0 24px 80px rgba(0,0,0,.45); }
-  .account-card h2 { margin: 0 0 8px; color: var(--accent); font-family: var(--display); font-size: 2.2rem; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; }
-  .account-card p { margin: 0 0 18px; color: var(--muted); line-height: 1.5; }
-  .account-card input { width: 100%; box-sizing: border-box; margin-bottom: 12px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 10px; background: #0e1013; color: var(--ink); font: inherit; font-size: 1rem; }
-  .account-card .btn { width: 100%; }
-  #accountName { color: var(--accent); }
 </style>
 
 <div id="stage" aria-label="Loja 3D e vozitjes"></div>
 <div id="nogl" hidden>Ky shfletues nuk e mbështet 3D. Provoje në Chrome, Safari ose Firefox.</div>
-<div id="accountGate">
-  <form class="account-card" id="accountForm">
-    <h2>Te Remi Drive</h2>
-    <p>Shkruaje emrin për me hy ose me kriju account. Progresi ruhet me këtë emër në këtë pajisje.</p>
-    <input id="accountInput" name="username" type="text" maxlength="28" autocomplete="nickname" placeholder="Emri yt" required>
-    <button class="btn" type="submit">Hyr / Krijo account</button>
-  </form>
-</div>
-
 <div class="ui">
   <header class="top">
     <div class="brand">
@@ -173,7 +156,6 @@
 
   <footer class="bottom">
     <section class="panel" id="homePanel" aria-label="Nis lojën ose hap garazhin">
-      <div class="row"><span class="label">Llogaria</span><b id="accountName">—</b></div>
       <div class="row"><span class="label">Vetura jote</span><b id="homeCarInfo">Volkswagen Golf GTI</b></div>
       <div class="row"><span class="label">Monedhat</span><b class="coin-value" id="homeCoins">0 🪙</b></div>
       <div class="home-actions">
@@ -681,8 +663,26 @@
   var SELECTED_CAR_KEY = 'te-remi-drive-selected-car';
   var BODY_COLOR_KEY = 'te-remi-drive-body-color';
   var EYES_KEY = 'te-remi-drive-eyes';
-  var ACCOUNT_MIGRATED_KEY = 'te-remi-drive-profile-migrated-v1';
-  var activeProfile = '';
+  // Move the latest named profile back to this browser's device-local save once.
+  try {
+    if (localStorage.getItem('te-remi-drive-device-migrated-v1') !== '1') {
+      var lastProfile = localStorage.getItem('te-remi-drive-last-profile') || '';
+      if (lastProfile) {
+        var oldProfilePrefix = 'te-remi-profile-v1:' + encodeURIComponent(lastProfile.trim().toLocaleLowerCase());
+        [
+          [':coins', 'te-remi-drive-coins'], [':cars', 'te-remi-drive-owned-cars-v2'],
+          [':rims', 'te-remi-drive-owned-rims'], [':selected-rim', 'te-remi-drive-selected-rim'],
+          [':tuning', 'te-remi-drive-tuning-v1'], [':selected-car', 'te-remi-drive-selected-car'],
+          [':body-color', 'te-remi-drive-body-color'], [':eyes', 'te-remi-drive-eyes'],
+          [':best', 'te-remi-drive-best']
+        ].forEach(function (entry) {
+          var savedValue = localStorage.getItem(oldProfilePrefix + entry[0]);
+          if (savedValue !== null) localStorage.setItem(entry[1], savedValue);
+        });
+      }
+      localStorage.setItem('te-remi-drive-device-migrated-v1', '1');
+    }
+  } catch (e) {}
   var tuningByCar = {};
   try { tuningByCar = JSON.parse(localStorage.getItem(TUNING_KEY) || '{}') || {}; } catch (e) { tuningByCar = {}; }
   function getTuning(i) {
@@ -722,10 +722,17 @@
   if (ownedRims.indexOf(0) < 0) ownedRims.push(0);
   try { currentRim = parseInt(localStorage.getItem(RIM_SELECTED_KEY) || '0', 10) || 0; } catch (e) { currentRim = 0; }
   if (ownedRims.indexOf(currentRim) < 0) currentRim = 0;
+  try { typeIdx = parseInt(localStorage.getItem(SELECTED_CAR_KEY) || '0', 10) || 0; } catch (e) { typeIdx = 0; }
+  if (typeIdx < 0 || typeIdx >= TYPES.length || ownedCars.indexOf(typeIdx) < 0) typeIdx = 0;
   var eyesOn = false;
+  try { eyesOn = localStorage.getItem(EYES_KEY) === 'true'; } catch (e) { eyesOn = false; }
   var bodyMat = null, wheels = [], eyes = [], faceGroup = null;
   var pHL = 2.2, pHW = 1.0, wheelR = 0.45;
   var target = new THREE.Color('#ff5a1f');
+  try {
+    var storedBodyColor = localStorage.getItem(BODY_COLOR_KEY);
+    if (storedBodyColor && /^#[0-9a-f]{6}$/i.test(storedBodyColor)) target.set(storedBodyColor);
+  } catch (e) {}
 
   function disposeTree(o) {
     o.traverse(function (n) { if (n.geometry) n.geometry.dispose(); });
@@ -1123,6 +1130,10 @@
     });
     swBox.appendChild(b);
   });
+  var savedColorHex = '#' + target.getHexString();
+  var savedColorIndex = COLORS.findIndex(function (c) { return c[1].toLowerCase() === savedColorHex.toLowerCase(); });
+  swBox.querySelectorAll('.sw').forEach(function (b, i) { b.setAttribute('aria-pressed', i === savedColorIndex ? 'true' : 'false'); });
+  cname.textContent = savedColorIndex >= 0 ? COLORS[savedColorIndex][0] : 'Ngjyra e ruajtur';
   var modelBox = document.getElementById('models');
   var modelButtons = [];
   var carInfo = document.getElementById('carInfo');
@@ -1740,79 +1751,7 @@
     requestAnimationFrame(tick);
   }
 
-  function accountStoragePrefix(name) {
-    return 'te-remi-profile-v1:' + encodeURIComponent(name.trim().toLocaleLowerCase());
-  }
-  function saveProfileProgress() {
-    try {
-      localStorage.setItem(COIN_KEY, String(coins));
-      localStorage.setItem(OWNED_KEY, JSON.stringify(ownedCars));
-      localStorage.setItem(RIM_OWNED_KEY, JSON.stringify(ownedRims));
-      localStorage.setItem(RIM_SELECTED_KEY, String(currentRim));
-      localStorage.setItem(TUNING_KEY, JSON.stringify(tuningByCar));
-      localStorage.setItem(SELECTED_CAR_KEY, String(typeIdx));
-      localStorage.setItem(BODY_COLOR_KEY, '#' + target.getHexString());
-      localStorage.setItem(EYES_KEY, String(eyesOn));
-      localStorage.setItem(BEST_KEY, String(best));
-    } catch (e) {}
-  }
-  function activateAccount(name) {
-    var displayName = name.trim().replace(/\s+/g, ' ');
-    if (!displayName) return;
-    var prefix = accountStoragePrefix(displayName);
-    COIN_KEY = prefix + ':coins'; OWNED_KEY = prefix + ':cars';
-    RIM_OWNED_KEY = prefix + ':rims'; RIM_SELECTED_KEY = prefix + ':selected-rim';
-    TUNING_KEY = prefix + ':tuning'; SELECTED_CAR_KEY = prefix + ':selected-car';
-    BODY_COLOR_KEY = prefix + ':body-color'; EYES_KEY = prefix + ':eyes'; BEST_KEY = prefix + ':best';
-    var migrated = false;
-    try { migrated = localStorage.getItem(ACCOUNT_MIGRATED_KEY) === '1'; } catch (e) {}
-    if (!migrated) {
-      // Keep the progress already saved in this browser and assign it to the first named profile.
-      saveProfileProgress();
-      try { localStorage.setItem(ACCOUNT_MIGRATED_KEY, '1'); } catch (e) {}
-    } else {
-      try { coins = parseInt(localStorage.getItem(COIN_KEY) || '0', 10) || 0; } catch (e) { coins = 0; }
-      try {
-        var carsForProfile = JSON.parse(localStorage.getItem(OWNED_KEY) || '[0]');
-        ownedCars = Array.isArray(carsForProfile) ? carsForProfile.filter(function (i) { return Number.isInteger(i) && i >= 0 && i < TYPES.length; }) : [0];
-      } catch (e) { ownedCars = [0]; }
-      if (ownedCars.indexOf(0) < 0) ownedCars.push(0);
-      try {
-        var rimsForProfile = JSON.parse(localStorage.getItem(RIM_OWNED_KEY) || '[0]');
-        ownedRims = Array.isArray(rimsForProfile) ? rimsForProfile.filter(function (i) { return Number.isInteger(i) && i >= 0 && i < RIM_OPTIONS.length; }) : [0];
-      } catch (e) { ownedRims = [0]; }
-      if (ownedRims.indexOf(0) < 0) ownedRims.push(0);
-      try { currentRim = parseInt(localStorage.getItem(RIM_SELECTED_KEY) || '0', 10) || 0; } catch (e) { currentRim = 0; }
-      if (ownedRims.indexOf(currentRim) < 0) currentRim = 0;
-      try { tuningByCar = JSON.parse(localStorage.getItem(TUNING_KEY) || '{}') || {}; } catch (e) { tuningByCar = {}; }
-      try { typeIdx = parseInt(localStorage.getItem(SELECTED_CAR_KEY) || '0', 10) || 0; } catch (e) { typeIdx = 0; }
-      if (typeIdx < 0 || typeIdx >= TYPES.length || ownedCars.indexOf(typeIdx) < 0) typeIdx = 0;
-      var savedColor = '#ff5a1f';
-      try { savedColor = localStorage.getItem(BODY_COLOR_KEY) || savedColor; } catch (e) {}
-      if (!/^#[0-9a-f]{6}$/i.test(savedColor)) savedColor = '#ff5a1f';
-      target.set(savedColor);
-      try { eyesOn = localStorage.getItem(EYES_KEY) === 'true'; } catch (e) { eyesOn = false; }
-      try { best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) { best = 0; }
-    }
-    activeProfile = displayName;
-    try { localStorage.setItem('te-remi-drive-last-profile', displayName); } catch (e) {}
-    document.getElementById('accountName').textContent = displayName;
-    var selectedColor = '#' + target.getHexString();
-    var colorIndex = COLORS.findIndex(function (c) { return c[1].toLowerCase() === selectedColor.toLowerCase(); });
-    swBox.querySelectorAll('.sw').forEach(function (b, i) { b.setAttribute('aria-pressed', i === colorIndex ? 'true' : 'false'); });
-    cname.textContent = colorIndex >= 0 ? COLORS[colorIndex][0] : 'Ngjyra e ruajtur';
-    eyesBtn.setAttribute('aria-pressed', eyesOn ? 'true' : 'false'); eyesBtn.textContent = eyesOn ? 'Po' : 'Jo';
-    buildPlayer(); updateModelButtons();
-    document.getElementById('accountGate').hidden = true;
-  }
-
   toGarage();
-  var accountInput = document.getElementById('accountInput');
-  try { accountInput.value = localStorage.getItem('te-remi-drive-last-profile') || ''; } catch (e) {}
-  document.getElementById('accountForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    activateAccount(accountInput.value);
-  });
   tick();
 })();
 </script>
