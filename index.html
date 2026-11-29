@@ -742,22 +742,32 @@
   function vanBox(geo, mat, x, y, z) {
     var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; serviceGroup.add(m); return m;
   }
-  vanBox(new THREE.BoxGeometry(2.35, 0.95, 4.7), vanPaint, 0, 1.05, 0);
-  vanBox(new THREE.BoxGeometry(2.3, 0.58, 1.45), vanPaint, 0, 1.82, -1.23);
-  vanBox(new THREE.BoxGeometry(2.08, 0.46, 0.08), vanOrange, 0, 0.94, 2.37);
-  vanBox(new THREE.BoxGeometry(2.35, 0.13, 4.6), vanOrange, 0, 0.69, 0);
-  vanBox(new THREE.BoxGeometry(2.0, 0.48, 0.08), vanGlass, 0, 1.83, -1.99);
-  vanBox(new THREE.BoxGeometry(2.08, 0.5, 0.08), vanGlass, 0, 1.65, 2.37);
+  // Large Te Remi recovery flatbed with a cab, loading deck and rear ramp.
+  vanBox(new THREE.BoxGeometry(2.75, 0.58, 9.7), darkMat, 0, 0.72, -0.7);
+  vanBox(new THREE.BoxGeometry(2.72, 0.2, 6.25), vanPaint, 0, 1.13, -2.55);
+  vanBox(new THREE.BoxGeometry(2.5, 1.42, 2.45), vanPaint, 0, 1.66, 2.0);
+  vanBox(new THREE.BoxGeometry(2.55, 0.36, 1.0), vanPaint, 0, 1.15, 3.55);
+  vanBox(new THREE.BoxGeometry(2.1, 0.72, 0.08), vanGlass, 0, 2.02, 3.24);
   [-1, 1].forEach(function (side) {
-    [-1.55, 1.55].forEach(function (z) {
-      var wheel = vanBox(new THREE.CylinderGeometry(0.4, 0.4, 0.24, 20), vanWheel, side * 1.18, 0.42, z);
-      wheel.rotation.z = Math.PI / 2;
+    vanBox(new THREE.BoxGeometry(0.07, 0.72, 1.45), vanGlass, side * 1.27, 2.0, 2.0);
+    vanBox(new THREE.BoxGeometry(0.12, 0.22, 5.7), vanOrange, side * 1.39, 1.34, -2.55);
+    vanBox(new THREE.BoxGeometry(0.12, 0.36, 5.85), vanPaint, side * 1.32, 1.42, -2.55);
+  });
+  var towRamp = vanBox(new THREE.BoxGeometry(2.5, 0.15, 1.25), darkMat, 0, 0.78, -6.16);
+  towRamp.rotation.x = -0.18;
+  var towTruckWheels = [];
+  [-1, 1].forEach(function (side) {
+    [2.55, -2.05, -4.25].forEach(function (z) {
+      var wheel = vanBox(new THREE.CylinderGeometry(0.46, 0.46, 0.28, 24), vanWheel, side * 1.36, 0.48, z);
+      wheel.rotation.z = Math.PI / 2; towTruckWheels.push(wheel);
     });
   });
-  [-0.72, 0.72].forEach(function (x) {
-    vanBox(new THREE.BoxGeometry(0.42, 0.2, 0.06), vanWhite, x, 1.25, 2.4);
-    vanBox(new THREE.BoxGeometry(0.35, 0.2, 0.06), vanRed, x, 1.24, -2.4);
+  [-0.78, 0.78].forEach(function (x) {
+    vanBox(new THREE.BoxGeometry(0.5, 0.2, 0.06), vanWhite, x, 1.55, 4.1);
+    vanBox(new THREE.BoxGeometry(0.38, 0.22, 0.06), vanRed, x, 1.12, 4.11);
+    vanBox(new THREE.BoxGeometry(0.28, 0.18, 0.06), vanRed, x, 1.48, -5.46);
   });
+  vanBox(new THREE.BoxGeometry(2.2, 0.11, 0.1), vanOrange, 0, 1.27, -5.55);
   function brandPlate(text, w, h) {
     var canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 160;
     var ctx = canvas.getContext('2d'); ctx.fillStyle = '#ff5a1f'; ctx.fillRect(0, 0, 512, 160);
@@ -777,9 +787,9 @@
     return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
   }
   var sideLogo = brandPlate('TE REMI', 1.75, 0.55);
-  sideLogo.rotation.y = Math.PI / 2; sideLogo.position.set(1.19, 1.27, 0.05); serviceGroup.add(sideLogo);
+  sideLogo.rotation.y = Math.PI / 2; sideLogo.position.set(1.29, 1.75, 2.0); serviceGroup.add(sideLogo);
   var rearLogo = brandPlate('TE REMI', 1.65, 0.5);
-  rearLogo.position.set(0, 1.6, 2.43); serviceGroup.add(rearLogo);
+  rearLogo.rotation.y = Math.PI; rearLogo.position.set(0, 1.5, -5.58); serviceGroup.add(rearLogo);
   var crew = [];
   function addWorker(x) {
     var g = new THREE.Group(); g.position.set(x, 0, 0);
@@ -1259,6 +1269,8 @@
   var garageEnterT = 0, garageWorkT = 0;
   var S = 0, dist = 0, tPlay = 0, px = 0, vx = 0, spawnT = 0, crashT = 0, shake = 0, spin = 0;
   var repairUsed = false, repairPending = false;
+  var towCarAttached = false, towCarUnloading = false, towLoadStartPos = null, towLoadStartRot = null, towUnloadStartPos = null, towUnloadStartRot = null;
+  var towSmokeTimer = 0, towPuffs = [];
   var boostT = 0, noticeT = 0;
   var inL = false, inR = false;
   var enemies = [];
@@ -1279,6 +1291,45 @@
     enemies.forEach(function (e) { scene.remove(e.g); });
     enemies = [];
   }
+  function beginTowLoading() {
+    serviceGroup.updateMatrixWorld(true); player.updateMatrixWorld(true);
+    serviceGroup.attach(carHolder);
+    player.visible = false;
+    towLoadStartPos = carHolder.position.clone();
+    towLoadStartRot = carHolder.quaternion.clone();
+    towCarAttached = true; towCarUnloading = false;
+  }
+  function beginTowUnloading() {
+    player.position.set(px, 0, 0); player.rotation.set(0, 0, 0);
+    player.updateMatrixWorld(true); serviceGroup.updateMatrixWorld(true);
+    player.attach(carHolder);
+    player.visible = true;
+    towUnloadStartPos = carHolder.position.clone();
+    towUnloadStartRot = carHolder.quaternion.clone();
+    towCarUnloading = true;
+  }
+  var towSmokeGeo = new THREE.SphereGeometry(0.27, 12, 8);
+  function emitTowSmoke() {
+    var puff = new THREE.Mesh(towSmokeGeo, new THREE.MeshBasicMaterial({ color: 0x70757b, transparent: true, opacity: 0.36, depthWrite: false }));
+    var pos = new THREE.Vector3(0, 0.72, -5.7); serviceGroup.localToWorld(pos);
+    puff.position.copy(pos); puff.scale.setScalar(rand(0.65, 1.2)); scene.add(puff);
+    towPuffs.push({ mesh: puff, life: 1.25 });
+  }
+  function updateTowSmoke(dt) {
+    for (var i = towPuffs.length - 1; i >= 0; i--) {
+      var puff = towPuffs[i]; puff.life -= dt;
+      puff.mesh.position.y += dt * 0.55;
+      puff.mesh.scale.addScalar(dt * 0.3);
+      puff.mesh.material.opacity = Math.max(0, 0.36 * puff.life / 1.25);
+      if (puff.life <= 0) {
+        scene.remove(puff.mesh); puff.mesh.material.dispose(); towPuffs.splice(i, 1);
+      }
+    }
+  }
+  function clearTowSmoke() {
+    towPuffs.forEach(function (puff) { scene.remove(puff.mesh); puff.mesh.material.dispose(); });
+    towPuffs = [];
+  }
   function setState(s) {
     STATE = s;
     document.body.setAttribute('data-state', s);
@@ -1294,7 +1345,7 @@
     serviceGroup.visible = s === 'crash' && repairPending;
     if (s !== 'crash' && s !== 'play') { elNotice.hidden = true; elBoost.hidden = true; }
     if (s === 'crash') {
-      elNotice.textContent = repairPending ? 'Ekipi Te Remi po vjen me furgon me ta ndreq kerrin!' : 'U përplase për herë të dytë — loja mbaroi!';
+      elNotice.textContent = repairPending ? 'Ekipi Te Remi po vjen me kamion të madh për ta marrë kerrin!' : 'U përplase për herë të dytë — loja mbaroi!';
       elNotice.hidden = false;
     }
   }
@@ -1309,6 +1360,9 @@
   }
   function startGame() {
     clearEnemies();
+    if (carHolder.parent !== player) player.add(carHolder);
+    player.visible = true; carHolder.position.set(0, 0, 0); carHolder.rotation.set(0, Math.PI / 2, 0);
+    clearTowSmoke(); towCarAttached = false; towCarUnloading = false; towSmokeTimer = 0;
     S = 0; dist = 0; tPlay = 0; px = 0; vx = 0; spawnT = 0.6; crashT = 0; shake = 0; spin = 0;
     repairUsed = false; repairPending = false;
     boostT = 0; noticeT = 0; serviceGroup.visible = false; crew.forEach(function (g) { g.visible = false; });
@@ -1321,6 +1375,9 @@
   }
   function toGarage() {
     clearEnemies();
+    if (carHolder.parent !== player) player.add(carHolder);
+    player.visible = true; carHolder.position.set(0, 0, 0); carHolder.rotation.set(0, Math.PI / 2, 0);
+    clearTowSmoke(); towCarAttached = false; towCarUnloading = false; towSmokeTimer = 0;
     player.position.set(0, 0, 0);
     player.rotation.set(0, Math.PI - 0.6, 0);
     garageEnterT = 0; garageWorkT = 0; garageCrew.forEach(function (worker) { worker.group.visible = false; });
@@ -1348,8 +1405,11 @@
     repairPending = !repairUsed;
     if (repairPending) {
       repairUsed = true;
-      serviceGroup.position.set(clamp(px - 2.8, -4.5, 2.5), 0, -36);
-      serviceGroup.rotation.y = -0.12;
+      serviceGroup.position.set(px, 0, -36);
+      serviceGroup.rotation.set(0, Math.PI, 0);
+      towCarAttached = false; towCarUnloading = false; towSmokeTimer = 0;
+      towLoadStartPos = towLoadStartRot = towUnloadStartPos = towUnloadStartRot = null;
+      clearTowSmoke();
     }
     crew.forEach(function (g) { g.visible = false; });
     setState('crash');
@@ -1358,6 +1418,10 @@
     clearEnemies();
     serviceGroup.visible = false;
     crew.forEach(function (g) { g.visible = false; });
+    if (carHolder.parent !== player) player.add(carHolder);
+    player.visible = true; carHolder.position.set(0, 0, 0); carHolder.rotation.set(0, Math.PI / 2, 0);
+    serviceGroup.position.set(px, 0, -36); serviceGroup.rotation.set(0, 0, 0);
+    clearTowSmoke(); towCarAttached = false; towCarUnloading = false; towSmokeTimer = 0;
     player.position.set(px, 0, 0);
     player.rotation.set(0, 0, 0);
     vx = 0; spin = 0; shake = 0; boostT = 0;
@@ -1562,9 +1626,59 @@
         S *= Math.exp(-dt * 2.6);
         player.rotation.y += spin * dt * Math.min(1, S / 8 + 0.4);
         if (repairPending) {
-          serviceGroup.position.z = Math.min(-9, -36 + crashT * 9);
-          if (crashT > 3.2) crew.forEach(function (g) { g.visible = true; });
-          if (crashT > 4.7) repairAndResume();
+          var arrivalT = 2.8, loadStartT = 2.8, loadEndT = 3.7;
+          var towAwayStartT = 3.7, towAwayEndT = 4.6;
+          var fixStartT = 4.6, returnStartT = 5.3, returnEndT = 6.2;
+          var unloadStartT = 6.2, unloadEndT = 6.9;
+          function towEase(v) { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }
+          if (crashT < arrivalT) serviceGroup.position.z = -36 + (32.7 / arrivalT) * crashT;
+          else serviceGroup.position.z = -3.3;
+          if (crashT > 2.45) crew.forEach(function (g) { g.visible = true; });
+          if (crashT >= loadStartT && !towCarAttached) {
+            beginTowLoading();
+            elNotice.textContent = 'Ekipi Te Remi po e ngarkon kerrin në kamion...';
+          }
+          if (towCarAttached && crashT < loadEndT) {
+            var loadP = towEase((crashT - loadStartT) / (loadEndT - loadStartT));
+            var bedPos = new THREE.Vector3(0, 1.34, -3.3);
+            carHolder.position.copy(towLoadStartPos).lerp(bedPos, loadP);
+            var bedRot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0));
+            carHolder.quaternion.copy(towLoadStartRot).slerp(bedRot, loadP);
+          }
+          if (crashT >= towAwayStartT && crashT < towAwayEndT) {
+            var awayP = (crashT - towAwayStartT) / (towAwayEndT - towAwayStartT);
+            serviceGroup.position.z = -3.3 - awayP * 11;
+            towSmokeTimer -= dt;
+            if (towSmokeTimer <= 0) { emitTowSmoke(); towSmokeTimer = 0.14; }
+            towTruckWheels.forEach(function (wheel) { wheel.rotation.x += dt * 11; });
+          }
+          if (crashT >= fixStartT && crashT < returnStartT && crashT - dt < fixStartT) {
+            elNotice.textContent = 'Kamioni e çoi kerrin anash — ekipi Te Remi po e ndreq...';
+          }
+          if (crashT >= returnStartT && crashT < returnEndT) {
+            var returnP = (crashT - returnStartT) / (returnEndT - returnStartT);
+            serviceGroup.position.z = -14.3 + returnP * 11;
+            towTruckWheels.forEach(function (wheel) { wheel.rotation.x -= dt * 11; });
+          }
+          if (crashT >= unloadStartT && !towCarUnloading) {
+            beginTowUnloading();
+            elNotice.textContent = 'Kerri u ndreq — ekipi po e zbret prej kamionit...';
+          }
+          if (towCarUnloading && crashT < unloadEndT) {
+            var unloadP = towEase((crashT - unloadStartT) / (unloadEndT - unloadStartT));
+            carHolder.position.copy(towUnloadStartPos).lerp(new THREE.Vector3(0, 0, 0), unloadP);
+            var roadRot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
+            carHolder.quaternion.copy(towUnloadStartRot).slerp(roadRot, unloadP);
+          }
+          if (crashT >= unloadEndT && crashT < 7.45) crew.forEach(function (g) { g.visible = true; });
+          if (crashT >= 7.45 && crashT < 8.15) {
+            var leaveP = (crashT - 7.45) / 0.7;
+            serviceGroup.position.z = -3.3 - leaveP * 13;
+            towSmokeTimer -= dt;
+            if (towSmokeTimer <= 0) { emitTowSmoke(); towSmokeTimer = 0.16; }
+            towTruckWheels.forEach(function (wheel) { wheel.rotation.x += dt * 12; });
+          }
+          if (crashT >= 8.15) repairAndResume();
         } else if (crashT > 1.3) finish();
       }
       var dz = S * dt;
@@ -1592,6 +1706,7 @@
         }
       }
       if (STATE === 'play') updateHud();
+      updateTowSmoke(dt);
 
       var k2 = aspect < 0.85 ? 1 + (0.85 - aspect) * 1.6 : 1;
       camX += (px * 0.45 - camX) * Math.min(1, dt * 6);
